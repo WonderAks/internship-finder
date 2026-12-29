@@ -1,0 +1,83 @@
+/**
+ * Skills found in a posting by dictionary lookup.
+ * Case-sensitive entries exist because "Go", "R" and "Excel" are also ordinary English words.
+ */
+const words = (pattern: string, flags = "i") =>
+  new RegExp(`(?<![\\p{L}\\p{N}_.+#-])(?:${pattern})(?![\\p{L}\\p{N}_+#]|-\\p{L})`, `u${flags}`);
+
+const SKILLS: readonly (readonly [name: string, pattern: RegExp])[] = [
+  ["Python", words("python")],
+  ["Java", words("java")],
+  ["JavaScript", words("javascript|js|es6")],
+  ["TypeScript", words("typescript")],
+  ["C++", words("c\\+\\+|cpp")],
+  ["C#", words("c#")],
+  ["C", words("C(?=,| and | or |/)", "")],
+  ["Go", words("golang|Go(?=,|/| or Rust| or Java| or Python)|(?<=, |/|(?:Rust|Java|Python) or )Go", "")],
+  ["Rust", words("Rust", "")],
+  ["Ruby", words("ruby|rails|ruby on rails")],
+  ["PHP", words("php")],
+  ["Swift", words("Swift|SwiftUI", "")],
+  ["Kotlin", words("kotlin")],
+  ["Scala", words("Scala", "")],
+  ["R", words("R(?=,|/| or Python| and Python| programming)|(?<=, |/|Python or |Python and )R", "")],
+  ["MATLAB", words("matlab")],
+  ["SQL", words("sql|mysql|postgres(?:ql)?")],
+  ["NoSQL", words("nosql|mongodb|cassandra|dynamodb")],
+  ["React", words("React(?:\\.?js| Native)?", "")],
+  ["Angular", words("angular")],
+  ["Vue", words("vue(?:\\.?js)?")],
+  ["Node.js", words("node\\.?js")],
+  ["HTML/CSS", words("html5?|css3?")],
+  ["GraphQL", words("graphql")],
+  ["Django", words("django")],
+  ["Spring", words("spring boot|spring framework")],
+  [".NET", /(?<![\w.])\.net\b/i],
+  ["AWS", words("aws|amazon web services")],
+  ["Azure", words("azure")],
+  ["Google Cloud", words("gcp|google cloud")],
+  ["Docker", words("docker")],
+  ["Kubernetes", words("kubernetes|k8s")],
+  ["Linux", words("linux|unix")],
+  ["Git", words("git|github|gitlab")],
+  ["Spark", words("Spark|PySpark|Apache Spark", "")],
+  ["Kafka", words("kafka")],
+  ["Airflow", words("airflow")],
+  ["Pandas", words("pandas|numpy")],
+  ["PyTorch", words("pytorch")],
+  ["TensorFlow", words("tensorflow|keras")],
+  ["Machine Learning", words("machine learning|deep learning")],
+  ["NLP", words("nlp|natural language processing")],
+  ["LLMs", words("llms?|large language models?")],
+  ["Computer Vision", words("computer vision")],
+  ["Statistics", words("statistics|statistical (?:analysis|model(?:l?ing|s))")],
+  ["Data Analysis", words("data analy(?:sis|tics)")],
+  ["Tableau", words("tableau")],
+  ["Power BI", words("power ?bi")],
+  ["Excel", words("Microsoft Excel|MS Excel|Excel", "")],
+  ["Figma", words("figma")],
+  ["Adobe Creative Suite", words("photoshop|illustrator|adobe creative (?:suite|cloud)|after effects")],
+  ["UX Research", words("(?:ux|user) research")],
+  ["Prototyping", words("prototyp(?:ing|es?)")],
+  ["Product Management", words("product management")],
+  ["Project Management", words("project management")],
+  ["Marketing", words("marketing")],
+  ["SEO", words("seo")],
+  ["Salesforce", words("salesforce")],
+  ["Financial Modelling", words("financial model(?:l?ing|s)")],
+  ["Accounting", words("accounting")],
+  ["Embedded Systems", words("embedded (?:systems?|software|c)|firmware|rtos")],
+  ["Robotics", words("robotics|ros2?")],
+  ["CAD", words("cad|solidworks|autocad|catia")],
+  ["FPGA", words("fpgas?|verilog|vhdl|systemverilog")],
+  ["Networking", words("tcp/ip|computer networks?|network protocols?")],
+  ["Security", words("cyber ?security|information security|application security|penetration testing")],
+  ["Unity", words("Unity|Unity3D", "")],
+  ["Unreal Engine", words("unreal(?: engine)?")],
+];
+
+export const SKILL_NAMES: readonly string[] = SKILLS.map(([name]) => name);
+
+export function extractSkills(text: string): string[] {
+  return SKILLS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
+}
