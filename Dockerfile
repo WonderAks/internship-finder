@@ -2,7 +2,8 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
+# The cache survives a changed lockfile, and a stalled download is retried after 30 seconds instead of 5 minutes.
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --fetch-timeout=30000 --fetch-retries=5
 
 # Runs migrations, the sample seed and the scheduler. It has the full toolchain but no build output.
 FROM deps AS tools
