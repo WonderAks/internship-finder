@@ -17,7 +17,7 @@ const closeFilters = async (page: Page) => {
 test("shows labelled sample data, newest first", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Find the internship");
-  await expect(page.getByText("Sample data.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Sample data.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "50 internships, newest first" })).toBeVisible();
   await expect(rows(page)).toHaveCount(20);
   await expect(rows(page).first().getByText("Sample", { exact: true })).toBeVisible();
@@ -55,16 +55,16 @@ test("searches, highlights matches and switches engine", async ({ page }) => {
   await expect(page).toHaveURL(/q=machine\+learning/);
   await expect(rows(page).first().getByRole("heading")).toContainText("Machine Learning Intern");
   await expect(rows(page).first().locator("mark").first()).toHaveText(/machine/i);
-  await expect(page.getByText(/by the BM25 index/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/by the BM25 index/)).toBeVisible();
   await page.getByLabel("Engine").selectOption("postgres");
   await expect(page).toHaveURL(/engine=postgres/);
-  await expect(page.getByText(/by PostgreSQL/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/by PostgreSQL/)).toBeVisible();
   await expect(rows(page).first().getByRole("heading")).toContainText("Machine Learning Intern");
 });
 
 test("corrects a typo and says so", async ({ page }) => {
   await page.goto("/?q=robotcs");
-  await expect(page.getByText("Searched for “robotics” instead of “robotcs”.")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Searched for “robotics” instead of “robotcs”.")).toBeVisible();
   await expect(rows(page).first().getByRole("heading")).toContainText("Robotics");
 });
 
@@ -141,10 +141,10 @@ test("opens an internship and returns to the same results", async ({ page }) => 
   const title = (await rows(page).first().getByRole("heading").textContent())!;
   await rows(page).first().getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.getByText("Sample posting.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Sample posting.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /View and apply/ })).toHaveCount(0);
-  await page.getByText("Why this counts as an internship").click();
-  await expect(page.getByText("title says intern (+6)")).toBeVisible();
+  await page.getByRole("main").getByText("Why this counts as an internship").click();
+  await expect(page.getByRole("main").getByText("title says intern (+6)")).toBeVisible();
   await page.getByRole("link", { name: "Back to results" }).click();
   await expect(page).toHaveURL(/q=design/);
 });
@@ -161,7 +161,7 @@ test("helps when nothing matches", async ({ page }) => {
 
 test("survives broken links and hostile input", async ({ page }) => {
   await page.goto("/?page=-4&posted=soon&q=python");
-  await expect(page.getByText(/This link had a value we could not use/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/This link had a value we could not use/)).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
   let dialogs = 0;
   page.on("dialog", (d) => { dialogs++; void d.dismiss(); });
