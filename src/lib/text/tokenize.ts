@@ -22,6 +22,19 @@ const TOKEN = /\b(?:front|back)[-\s]end\b|\bfull[-\s]stack\b|\bco[-\s]ops?\b|\.n
 
 const JOINED: Record<string, string> = { ".net": "dotnet", coops: "coop" };
 
+/** Job postings repeat a small vocabulary, so remembering stems makes building the index much faster. */
+const stems = new Map<string, string>();
+const MAX_CACHED_STEMS = 50_000;
+
+function cachedStem(word: string): string {
+  let result = stems.get(word);
+  if (result === undefined) {
+    result = stem(word);
+    if (stems.size < MAX_CACHED_STEMS) stems.set(word, result);
+  }
+  return result;
+}
+
 export function tokenize(text: string): Token[] {
   const lower = text.toLowerCase();
   // A few characters change length when lower-cased; offsets would then point at the wrong place.
@@ -32,7 +45,7 @@ export function tokenize(text: string): Token[] {
     const compact = raw.replace(/[-\s]/g, "");
     const surface = JOINED[compact] ?? compact;
     if (STOPWORDS.has(surface)) continue;
-    tokens.push({ term: stem(surface), surface, start: match.index, end: match.index + match[0].length });
+    tokens.push({ term: cachedStem(surface), surface, start: match.index, end: match.index + match[0].length });
   }
   return tokens;
 }
