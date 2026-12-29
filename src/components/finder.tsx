@@ -4,7 +4,13 @@ import { MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useRouter } from "next/navigation";
-import { createContext, use, useId, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, use, useId, useMemo, useState, useTransition } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
 import { DEFAULT_FILTERS, POSTED_OPTIONS, toQueryString, WORKPLACE_OPTIONS, type Filters } from "@/lib/filters";
 import type { FacetCount } from "@/lib/search/service";
 
@@ -40,7 +46,8 @@ export function SearchBar({ locations }: { locations: string[] }) {
   const { filters, update, pending } = useFinder();
   const id = useId();
   const box = "flex min-h-14 flex-1 items-center gap-3 px-4 focus-within:shadow-[inset_0_0_0_3px_var(--primary)] rounded-lg";
-  const input = "w-full min-w-0 bg-transparent py-2 text-base outline-none placeholder:text-muted";
+  // The frame around the icon and the field shows the focus.
+  const input = "border-0 bg-transparent px-0 outline-none";
   return (
     <form
       // A plain GET form underneath: searching also works before the JavaScript has loaded.
@@ -55,20 +62,18 @@ export function SearchBar({ locations }: { locations: string[] }) {
       className="flex flex-col gap-1 rounded-xl bg-sheet p-1.5 text-ink shadow-[0_18px_40px_-18px_rgb(0_0_0/0.55)] md:flex-row md:items-center"
     >
       <div className={box}>
-        <Search aria-hidden className="size-5 shrink-0 text-muted" />
+        <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <label htmlFor={`${id}-q`} className="sr-only">Role, skill or company</label>
-        <input id={`${id}-q`} name="q" type="search" defaultValue={filters.q} maxLength={120} placeholder="Role, skill or company" autoComplete="off" className={input} />
+        <Input id={`${id}-q`} name="q" type="search" defaultValue={filters.q} maxLength={120} placeholder="Role, skill or company" autoComplete="off" className={input} />
       </div>
       <div aria-hidden className="mx-4 h-px bg-line md:mx-0 md:h-8 md:w-px" />
       <div className={box}>
-        <MapPin aria-hidden className="size-5 shrink-0 text-muted" />
+        <MapPin aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <label htmlFor={`${id}-l`} className="sr-only">City or state</label>
-        <input id={`${id}-l`} name="location" type="search" list={`${id}-places`} defaultValue={filters.location} maxLength={80} placeholder="City or state" autoComplete="off" className={input} />
+        <Input id={`${id}-l`} name="location" type="search" list={`${id}-places`} defaultValue={filters.location} maxLength={80} placeholder="City or state" autoComplete="off" className={input} />
         <datalist id={`${id}-places`}>{locations.map((l) => <option key={l} value={l} />)}</datalist>
       </div>
-      <button type="submit" aria-disabled={pending} className="min-h-13 rounded-lg bg-primary px-7 font-semibold text-on-primary transition-[background-color,scale] hover:bg-primary-hover active:scale-[0.98]">
-        Search
-      </button>
+      <Button type="submit" aria-disabled={pending} className="min-h-13 rounded-lg px-7">Search</Button>
     </form>
   );
 }
@@ -90,7 +95,6 @@ function FilterFields({ facets }: { facets: Facets }) {
   }, [facets.skills, filters.skills, showAll, skillQuery]);
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   const row = "flex min-h-11 items-center gap-3 rounded-md px-2 -mx-2 text-[0.9375rem] hover:bg-sunken lg:min-h-9";
-  const box = "size-4.5 shrink-0 accent-primary";
   const heading = "mb-2 font-display text-base font-semibold";
 
   return (
@@ -99,40 +103,38 @@ function FilterFields({ facets }: { facets: Facets }) {
         <legend className={heading}>Workplace</legend>
         {WORKPLACE_OPTIONS.map(({ value, label }) => (
           <label key={value} className={row}>
-            <input type="checkbox" className={box} checked={filters.workplace.includes(value)} onChange={() => update({ workplace: toggle(filters.workplace, value) })} />
+            <Checkbox checked={filters.workplace.includes(value)} onCheckedChange={() => update({ workplace: toggle(filters.workplace, value) })} />
             <span className="flex-1">{label}</span>
-            <span className="text-sm text-muted tabular-nums">{facets.workplaces[value] ?? 0}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">{facets.workplaces[value] ?? 0}</span>
           </label>
         ))}
-        {(facets.workplaces.unknown ?? 0) > 0 && <p className="mt-1 text-sm text-muted">{facets.workplaces.unknown} postings do not say.</p>}
+        {(facets.workplaces.unknown ?? 0) > 0 && <p className="mt-1 text-sm text-muted-foreground">{facets.workplaces.unknown} postings do not say.</p>}
       </fieldset>
 
       <div>
         <label htmlFor={`${id}-posted`} className={`block ${heading}`}>Date posted</label>
-        <select id={`${id}-posted`} value={filters.posted} onChange={(e) => update({ posted: e.target.value as Filters["posted"] })} className="min-h-11 w-full rounded-md border border-line-strong bg-sheet px-3">
-          <option value="">Any time</option>
-          {POSTED_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <NativeSelect id={`${id}-posted`} value={filters.posted} onChange={(e) => update({ posted: e.target.value as Filters["posted"] })} className="w-full">
+          <NativeSelectOption value="">Any time</NativeSelectOption>
+          {POSTED_OPTIONS.map((o) => <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>)}
+        </NativeSelect>
       </div>
 
       <fieldset>
         <legend className={heading}>Skills</legend>
         <label htmlFor={`${id}-skill`} className="sr-only">Find a skill</label>
-        <input id={`${id}-skill`} type="search" value={skillQuery} onChange={(e) => setSkillQuery(e.target.value)} placeholder="Find a skill" className="mb-2 min-h-11 w-full rounded-md border border-line-strong bg-sheet px-3 placeholder:text-muted" />
+        <Input id={`${id}-skill`} type="search" value={skillQuery} onChange={(e) => setSkillQuery(e.target.value)} placeholder="Find a skill" className="mb-2" />
         <div className={showAll || skillQuery ? "max-h-80 overflow-y-auto px-2 -mx-2" : ""}>
           {skills.map(({ name, count }) => (
             <label key={name} className={row}>
-              <input type="checkbox" className={box} checked={filters.skills.includes(name)} onChange={() => update({ skills: toggle(filters.skills, name) })} />
+              <Checkbox checked={filters.skills.includes(name)} onCheckedChange={() => update({ skills: toggle(filters.skills, name) })} />
               <span className="flex-1">{name}</span>
-              <span className="text-sm text-muted tabular-nums">{count}</span>
+              <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
             </label>
           ))}
-          {skills.length === 0 && <p className="py-2 text-sm text-muted">No open internship mentions that skill.</p>}
+          {skills.length === 0 && <p className="py-2 text-sm text-muted-foreground">No open internship mentions that skill.</p>}
         </div>
         {!skillQuery && facets.skills.length > 8 && (
-          <button type="button" onClick={() => setShowAll(!showAll)} className="mt-1 min-h-11 text-sm font-semibold text-primary underline-offset-4 hover:underline">
-            {showAll ? "Show fewer" : `Show all ${facets.skills.length}`}
-          </button>
+          <Button variant="link" size="inline" onClick={() => setShowAll(!showAll)} className="mt-1">{showAll ? "Show fewer" : `Show all ${facets.skills.length}`}</Button>
         )}
       </fieldset>
     </div>
@@ -148,36 +150,26 @@ export function FilterRail({ facets }: { facets: Facets }) {
 }
 
 export function FilterSheet({ facets, total }: { facets: Facets; total: number }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { filters, update, pending } = useFinder();
   const active = filters.workplace.length + filters.skills.length + (filters.posted ? 1 : 0);
   return (
-    <div className="lg:hidden">
-      <button type="button" onClick={() => dialog.current?.showModal()} className="flex min-h-11 items-center gap-2 rounded-md border border-line-strong bg-sheet px-4 font-semibold">
-        <SlidersHorizontal aria-hidden className="size-4" />
-        Filters{active > 0 && <span className="rounded-full bg-primary px-2 text-sm text-on-primary">{active}</span>}
-      </button>
-      <dialog
-        ref={dialog}
-        aria-label="Filters"
-        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none flex-col rounded-t-2xl bg-sheet p-0 backdrop:bg-black/60 open:flex"
-      >
-        <div className="flex items-center justify-between border-b border-line px-5 py-2">
-          <h2 className="font-display text-lg font-semibold">Filters</h2>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close filters" className="-mr-2 grid size-11 place-items-center rounded-md hover:bg-sunken">
-            <X aria-hidden className="size-5" />
-          </button>
-        </div>
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="sm" className="lg:hidden">
+          <SlidersHorizontal aria-hidden />Filters{active > 0 && <Badge>{active}</Badge>}
+        </Button>
+      </SheetTrigger>
+      <SheetContent aria-describedby={undefined}>
+        <SheetHeader title="Filters" closeLabel="Close filters" />
         <div className="overflow-y-auto px-5 py-5"><FilterFields facets={facets} /></div>
-        <div className="flex gap-3 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={() => update({ workplace: [], skills: [], posted: "" })} className="min-h-12 rounded-md border border-line-strong px-5 font-semibold">Clear</button>
-          <button type="button" onClick={() => dialog.current?.close()} className="min-h-12 flex-1 rounded-md bg-primary font-semibold text-on-primary">
-            {pending ? "Updating…" : `Show ${total.toLocaleString("en")} ${total === 1 ? "internship" : "internships"}`}
-          </button>
-        </div>
-      </dialog>
-    </div>
+        <SheetFooter>
+          <Button variant="outline" onClick={() => update({ workplace: [], skills: [], posted: "" })}>Clear</Button>
+          <SheetClose asChild>
+            <Button className="flex-1">{pending ? "Updating…" : `Show ${total.toLocaleString("en")} ${total === 1 ? "internship" : "internships"}`}</Button>
+          </SheetClose>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -197,43 +189,42 @@ export function ActiveFilters() {
       <AnimatePresence initial={false} mode="popLayout">
       {chips.map(({ label, remove }) => (
         <m.li key={label} layout="position" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12 } }}>
-          <button type="button" onClick={() => update(remove)} aria-label={`Remove filter: ${label}`} className="flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-sheet py-1 pr-2.5 pl-3.5 text-sm font-medium transition-colors hover:bg-sunken">
+          <Button variant="outline" size="sm" onClick={() => update(remove)} aria-label={`Remove filter: ${label}`} className="min-h-9 gap-1.5 rounded-full py-1 pr-2.5 text-sm font-medium">
             {label}<X aria-hidden className="size-3.5" />
-          </button>
+          </Button>
         </m.li>
       ))}
       </AnimatePresence>
-      <m.li layout="position"><ClearFilters className="min-h-9 px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline">Clear filters</ClearFilters></m.li>
+      <m.li layout="position"><ClearFilters variant="link" size="inline" className="min-h-9 px-2">Clear filters</ClearFilters></m.li>
     </ul>
   );
 }
 
-export function ClearFilters({ children, className, everything = false }: { children: React.ReactNode; className?: string; everything?: boolean }) {
+export function ClearFilters({ everything = false, ...button }: { everything?: boolean } & React.ComponentProps<typeof Button>) {
   const { filters, update } = useFinder();
   const change = everything ? DEFAULT_FILTERS : { ...DEFAULT_FILTERS, q: filters.q, sort: filters.sort, engine: filters.engine };
-  return <button type="button" onClick={() => update(change)} className={className}>{children}</button>;
+  return <Button onClick={() => update(change)} {...button} />;
 }
 
 export function ResultControls() {
   const { filters, update } = useFinder();
   const id = useId();
   if (!filters.q) return null;
-  const select = "min-h-11 rounded-md border border-line-strong bg-sheet px-2.5 text-sm lg:min-h-10";
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <div className="flex items-center gap-2">
-        <label htmlFor={`${id}-sort`} className="text-muted">Sort</label>
-        <select id={`${id}-sort`} className={select} value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters["sort"] })}>
-          <option value="relevance">Best match</option>
-          <option value="newest">Newest</option>
-        </select>
+        <label htmlFor={`${id}-sort`} className="text-muted-foreground">Sort</label>
+        <NativeSelect id={`${id}-sort`} value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters["sort"] })}>
+          <NativeSelectOption value="relevance">Best match</NativeSelectOption>
+          <NativeSelectOption value="newest">Newest</NativeSelectOption>
+        </NativeSelect>
       </div>
       <div className="flex items-center gap-2">
-        <label htmlFor={`${id}-engine`} className="text-muted">Engine</label>
-        <select id={`${id}-engine`} className={select} value={filters.engine} onChange={(e) => update({ engine: e.target.value as Filters["engine"] })}>
-          <option value="bm25">BM25 index</option>
-          <option value="postgres">PostgreSQL</option>
-        </select>
+        <label htmlFor={`${id}-engine`} className="text-muted-foreground">Engine</label>
+        <NativeSelect id={`${id}-engine`} value={filters.engine} onChange={(e) => update({ engine: e.target.value as Filters["engine"] })}>
+          <NativeSelectOption value="bm25">BM25 index</NativeSelectOption>
+          <NativeSelectOption value="postgres">PostgreSQL</NativeSelectOption>
+        </NativeSelect>
       </div>
     </div>
   );

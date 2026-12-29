@@ -1,4 +1,10 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* The state names that shadcn/ui components use, copied from "shadcn/tailwind.css" so that its CLI is not a dependency. */
+@custom-variant data-open { &:where([data-state="open"]), &:where([data-open]:not([data-open="false"])) { @slot; } }
+@custom-variant data-closed { &:where([data-state="closed"]), &:where([data-closed]:not([data-closed="false"])) { @slot; } }
+@custom-variant data-checked { &:where([data-state="checked"]), &:where([data-checked]:not([data-checked="false"])) { @slot; } }
 
 /* Palette: the job-board blue from the UI/UX Pro Max data, deepened to ink, plus a highlighter for matches. */
 :root {
@@ -8,7 +14,7 @@
   --sunken: #e8eef5;
   --hover: #f3f7fb;
   --ink: #0b2239;
-  --muted: #475b70;
+  --muted-foreground: #475b70;
   --line: #d3dee9;
   --line-strong: #8296ab;
   --band: #0b2239;
@@ -27,6 +33,24 @@
   --series-1: #1f6fc4;
   --series-2: #d9730d;
   --series-3: #0f8f6b;
+
+  /* The names that shadcn/ui components expect. They point at the palette, so dark mode needs no second list. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --card-foreground: var(--ink);
+  --popover: var(--sheet);
+  --popover-foreground: var(--ink);
+  --primary-foreground: var(--on-primary);
+  --secondary: var(--sunken);
+  --secondary-foreground: var(--ink);
+  --muted: var(--sunken);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--bad);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--primary);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -36,7 +60,7 @@
     --sunken: #172a3d;
     --hover: #132335;
     --ink: #e6eef6;
-    --muted: #9fb3c7;
+    --muted-foreground: #9fb3c7;
     --line: #22374d;
     --line-strong: #5f7a94;
     --band: #0e2740;
@@ -59,12 +83,29 @@
 
 @theme inline {
   --color-*: initial;
+  --color-black: #000;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-paper: var(--paper);
   --color-sheet: var(--sheet);
   --color-sunken: var(--sunken);
   --color-hover: var(--hover);
   --color-ink: var(--ink);
-  --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-band: var(--band);
@@ -72,7 +113,6 @@
   --color-band-muted: var(--band-muted);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
-  --color-on-primary: var(--on-primary);
   --color-marker: var(--marker);
   --color-on-marker: var(--on-marker);
   --color-good: var(--good);
@@ -98,7 +138,6 @@
   :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
   .on-band :focus-visible { outline-color: var(--marker); }
   mark { background: var(--marker); color: var(--on-marker); border-radius: 3px; padding: 0 0.12em; margin: 0 -0.12em; box-decoration-break: clone; }
-  dialog { color: inherit; }
 }
 
 /* The headline's highlighter stroke is drawn once, when the page opens. */
@@ -113,7 +152,6 @@
 /* Each word is clipped by its own box. The padding keeps letters like "p" whole. */
 .rise { display: inline-block; overflow: clip; padding-bottom: 0.16em; margin-bottom: -0.16em; vertical-align: top; }
 .rise > span { display: inline-block; }
-.skeleton { background: var(--sunken); border-radius: 6px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .stroke { animation: stroke 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards; }
@@ -126,18 +164,8 @@
   .grow-up { animation: grow-up 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .grow-right { animation: grow-right 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .late { animation: late 200ms 700ms backwards; }
-  .skeleton { animation: pulse 1.4s ease-in-out infinite alternate; }
-  dialog { transform: translateY(100%); transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), overlay 320ms allow-discrete, display 320ms allow-discrete; }
-  dialog::backdrop { opacity: 0; transition: opacity 320ms, overlay 320ms allow-discrete, display 320ms allow-discrete; }
-  dialog[open] { transform: none; }
-  dialog[open]::backdrop { opacity: 1; }
-  @starting-style {
-    dialog[open] { transform: translateY(100%); }
-    dialog[open]::backdrop { opacity: 0; }
-  }
   .busy-bar::after { animation: busy 1s ease-in-out infinite; }
   @keyframes stroke { from { background-size: 0 100%; color: var(--band-ink); } }
-  @keyframes pulse { to { opacity: 0.45; } }
   @keyframes rise { from { transform: translateY(110%); } }
   @keyframes deal { from { transform: translateY(60px) rotate(-8deg); opacity: 0; } }
   @keyframes mark { from { background-size: 0 100%; color: inherit; } }
@@ -153,5 +181,6 @@
 /* A posting's logo and title travel between its row and its page. */
 ::view-transition-group(.move) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) {
+  [data-slot^="sheet"], [data-slot="skeleton"] { animation: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

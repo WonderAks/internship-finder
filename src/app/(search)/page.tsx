@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { ActiveFilters, ClearFilters, FilterRail, FilterSheet, FinderProvider, ResultControls, ResultsFrame, SearchBar } from "@/components/finder";
 import { Highlighted, JobList } from "@/components/job-row";
-import { Message, primaryButton, secondaryButton } from "@/components/message";
+import { Message } from "@/components/message";
 import { Band, Deck, Glide, Rolling } from "@/components/motion";
 import { Pagination } from "@/components/pagination";
 import { DEFAULT_FILTERS, hasActiveFilters, parseFiltersLeniently, toQueryString, type Filters } from "@/lib/filters";
@@ -134,9 +134,9 @@ function FeaturedSheet({ job }: { job: JobSummary }) {
   const marks = featuredTerms(job);
   return (
     <Link href={`/jobs/${job.id}`} className="flex h-full flex-col rounded-md bg-sheet p-6 text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0/0.7)]">
-      <span className="text-sm font-medium text-muted">{job.company}</span>
+      <span className="text-sm font-medium text-muted-foreground">{job.company}</span>
       <span className="mt-0.5 line-clamp-3 shrink-0 font-display text-xl leading-snug font-semibold"><Highlighted text={job.title} terms={marks} /></span>
-      <span className="mt-3 line-clamp-3 text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={marks} /></span>
+      <span className="mt-3 line-clamp-3 text-[0.9375rem] text-muted-foreground"><Highlighted text={job.snippet} terms={marks} /></span>
       <span className="mt-auto block border-t border-line pt-3 text-sm">{placesLabel(job.locations, 1)}</span>
     </Link>
   );
@@ -151,10 +151,10 @@ function Summary({ result, filters }: { result: SearchResult; filters: Filters }
           {plural(result.total, "internship")}{filters.q ? <> for “{filters.q}”</> : result.match === "browse" && !hasActiveFilters(filters) ? ", newest first" : ""}
         </Rolling>
       </h2>
-      {corrected && <p className="text-sm text-muted">Searched for {corrected}.</p>}
-      {result.match === "any" && result.total > 0 && <p className="text-sm text-muted">No posting has every word, so these match some of them.</p>}
+      {corrected && <p className="text-sm text-muted-foreground">Searched for {corrected}.</p>}
+      {result.match === "any" && result.total > 0 && <p className="text-sm text-muted-foreground">No posting has every word, so these match some of them.</p>}
       {filters.q && result.total > 0 && (
-        <p className="text-sm text-muted tabular-nums">Ranked in {result.tookMs < 10 ? result.tookMs.toFixed(2) : Math.round(result.tookMs)} ms by {result.engine === "bm25" ? "the BM25 index" : "PostgreSQL"}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">Ranked in {result.tookMs < 10 ? result.tookMs.toFixed(2) : Math.round(result.tookMs)} ms by {result.engine === "bm25" ? "the BM25 index" : "PostgreSQL"}</p>
       )}
     </div>
   );
@@ -170,8 +170,8 @@ function NoResults({ filters, hasJobs, withoutFilters }: { filters: Filters; has
       title="Nothing matches this search"
       actions={
         <>
-          {narrowed && filters.q && <ClearFilters className={primaryButton}>Show {plural(withoutFilters, "internship")} for “{filters.q}”</ClearFilters>}
-          <ClearFilters everything className={narrowed && filters.q ? secondaryButton : primaryButton}>Show all internships</ClearFilters>
+          {narrowed && filters.q && <ClearFilters>Show {plural(withoutFilters, "internship")} for “{filters.q}”</ClearFilters>}
+          <ClearFilters everything variant={narrowed && filters.q ? "outline" : "default"}>Show all internships</ClearFilters>
         </>
       }
     >

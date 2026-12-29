@@ -62,7 +62,7 @@ function Card({ title, note, order, className = "", action, children }: {
         {action}
       </div>
       {children}
-      {note && <p className="mt-4 text-sm text-muted">{note}</p>}
+      {note && <p className="mt-4 text-sm text-muted-foreground">{note}</p>}
     </section>
   );
 }
@@ -76,7 +76,7 @@ function Switch<T extends string>({ label, options, value, onChange, onBand = fa
     <div role="group" aria-label={label} className={`inline-flex rounded-lg p-1 ${onBand ? "bg-band-ink/10" : "bg-sunken"}`}>
       {options.map((option) => {
         const chosen = option.id === value;
-        const color = onBand ? (chosen ? "text-on-marker" : "text-band-muted hover:text-band-ink") : chosen ? "text-ink" : "text-muted hover:text-ink";
+        const color = onBand ? (chosen ? "text-on-marker" : "text-band-muted hover:text-band-ink") : chosen ? "text-ink" : "text-muted-foreground hover:text-ink";
         return (
           <button key={option.id} type="button" aria-pressed={chosen} onClick={() => onChange(option.id)} className={`relative min-h-11 rounded-md px-2.5 text-sm font-semibold whitespace-nowrap min-[360px]:px-3.5 transition-colors sm:min-h-9 ${color}`}>
             {chosen && <m.span aria-hidden layoutId={id} className={`absolute inset-0 rounded-md ${onBand ? "bg-marker" : "bg-sheet shadow-sm dark:bg-line"}`} />}
@@ -119,9 +119,9 @@ function Figures({ data }: { data: Summary }) {
     <dl className="enter grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:col-span-3 lg:grid-cols-4">
       {figures.map((f, i) => (
         <div key={f.name} className="flex min-w-0 flex-col bg-sheet p-5 sm:p-6">
-          <dt className="text-sm font-medium text-muted">{f.name}</dt>
+          <dt className="text-sm font-medium text-muted-foreground">{f.name}</dt>
           <dd className={`mt-2 leading-none font-semibold tracking-tight ${i === 0 ? "text-5xl" : "text-4xl"} flex min-h-12 items-end`}><span>{f.value}</span></dd>
-          <dd className="mt-3 text-sm break-words text-muted">{f.detail}</dd>
+          <dd className="mt-3 text-sm break-words text-muted-foreground">{f.detail}</dd>
         </div>
       ))}
     </dl>
@@ -155,7 +155,7 @@ function Timeline({ timeline: { unit, buckets } }: { timeline: Summary["timeline
   return (
     <>
       <div className="flex gap-3 pt-10">
-        <div aria-hidden className="relative h-52 w-6 text-right text-xs text-muted tabular-nums">
+        <div aria-hidden className="relative h-52 w-6 text-right text-xs text-muted-foreground tabular-nums">
           {ticks.map((t) => <span key={t} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${(t / top) * 100}%` }}>{t}</span>)}
         </div>
         <div className="min-w-0 flex-1">
@@ -186,7 +186,7 @@ function Timeline({ timeline: { unit, buckets } }: { timeline: Summary["timeline
             )}
             <span aria-live="polite" className="sr-only">{current && `${current.name}: ${plural(current.count, "internship")}`}</span>
           </div>
-          <div aria-hidden className="relative mt-2 h-4 text-xs text-muted">
+          <div aria-hidden className="relative mt-2 h-4 text-xs text-muted-foreground">
             {buckets.map((b, i) => (last - i) % step === 0 && (
               <span key={i} className="absolute whitespace-nowrap" style={{ left: `${center(i)}%`, transform: `translateX(-${i === last ? Math.max(50, center(i)) : 50}%)` }}>{b.label}</span>
             ))}
@@ -196,7 +196,7 @@ function Timeline({ timeline: { unit, buckets } }: { timeline: Summary["timeline
       <details className="mt-4 text-sm">
         <summary className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline sm:min-h-8">Show as a table</summary>
         <table className="mt-2 w-full max-w-xs text-left">
-          <thead className="text-muted"><tr><th scope="col" className="py-1 font-medium">{unit === "week" ? "Week starting" : "Day"}</th><th scope="col" className="py-1 text-right font-medium">Internships</th></tr></thead>
+          <thead className="text-muted-foreground"><tr><th scope="col" className="py-1 font-medium">{unit === "week" ? "Week starting" : "Day"}</th><th scope="col" className="py-1 text-right font-medium">Internships</th></tr></thead>
           <tbody>{buckets.map((b, i) => <tr key={i} className="border-t border-line"><th scope="row" className="py-1 font-normal">{b.label}</th><td className="py-1 text-right tabular-nums">{b.count}</td></tr>)}</tbody>
         </table>
       </details>
@@ -229,7 +229,7 @@ function Workplaces({ data: { workplaces, total }, link }: { data: Summary; link
               {filter && workplaces[id] > 0
                 ? <Link href={link({ workplace: [filter] })} className="flex min-h-11 items-center gap-2.5 font-medium underline-offset-4 hover:underline">{name}</Link>
                 : <span className="flex items-center gap-2.5 font-medium">{name}</span>}
-              <span className="tabular-nums"><span className="font-semibold"><Count value={workplaces[id]} /></span><span className="ml-3 inline-block w-11 text-right text-muted">{share(workplaces[id], total)}</span></span>
+              <span className="tabular-nums"><span className="font-semibold"><Count value={workplaces[id]} /></span><span className="ml-3 inline-block w-11 text-right text-muted-foreground">{share(workplaces[id], total)}</span></span>
             </li>
           );
         })}
@@ -260,7 +260,7 @@ function TopLists({ data, link }: { data: Summary; link: LinkTo }) {
   }[list];
   return (
     <Card title="Most common" order={3} note={note} action={<Switch label="Show" options={LISTS} value={list} onChange={setList} />}>
-      {rows.length === 0 ? <p className="py-8 text-muted">Nothing to count in this period.</p> : <Bars key={list} rows={rows} href={(name) => link(filters(name))} />}
+      {rows.length === 0 ? <p className="py-8 text-muted-foreground">Nothing to count in this period.</p> : <Bars key={list} rows={rows} href={(name) => link(filters(name))} />}
     </Card>
   );
 }

@@ -226,6 +226,24 @@ test("dashboard: numbers and charts are there before the scripts have loaded", a
   await expect(page.getByRole("region", { name: "Most common" }).getByRole("link")).toHaveCount(7);
 });
 
+test("the filter sheet keeps the focus inside and gives it back", async ({ page }) => {
+  test.skip(!isMobile(page), "Wide screens show the filters beside the results");
+  await page.goto("/?q=python");
+  const sheet = await openFilters(page);
+  await expect(sheet).toBeVisible();
+  for (let i = 0; i < 25; i++) await page.keyboard.press("Tab");
+  expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  // A checkbox also works from its label.
+  await sheet.getByText("Remote", { exact: true }).click();
+  await expect(sheet.getByRole("checkbox", { name: /^Remote/ })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Filters/ })).toBeFocused();
+  await expect(page).toHaveURL(/workplace=remote/);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`has no accessibility violations or sideways scrolling in ${scheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });

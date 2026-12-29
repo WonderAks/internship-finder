@@ -6,6 +6,8 @@ import type { JobSummary } from "@/lib/search/service";
 import { highlight } from "@/lib/text/highlight";
 import { AnimatedRows } from "./motion";
 import { SaveButton } from "./save-button";
+import { Badge } from "./ui/badge";
+import { Skeleton } from "./ui/skeleton";
 
 export function Highlighted({ text, terms }: { text: string; terms: ReadonlySet<string> }) {
   return highlight(text, terms).map((s, i) => (s.hit ? <mark key={i}>{s.text}</mark> : s.text));
@@ -30,7 +32,7 @@ export function Credit({ provider }: { provider: string }) {
   const credit = CREDITS[provider];
   if (!credit) return null;
   return (
-    <a href={credit.href} target="_blank" rel="noopener noreferrer" className="relative z-10 inline-flex min-h-6 min-w-[7.25rem] items-center text-muted underline underline-offset-4 hover:text-ink">
+    <a href={credit.href} target="_blank" rel="noopener noreferrer" className="relative z-10 inline-flex min-h-6 min-w-[7.25rem] items-center text-muted-foreground underline underline-offset-4 hover:text-ink">
       {credit.label}<span className="sr-only"> (opens in a new tab)</span>
     </a>
   );
@@ -45,10 +47,10 @@ function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: Ro
     <>
       <div className="hidden sm:block"><Shared part="mark" id={job.id}><CompanyMark company={job.company} /></Shared></div>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted-foreground">
           <Highlighted text={job.company} terms={terms} />
-          {job.isSample && <span className="rounded bg-warn-soft px-1.5 text-warn">Sample</span>}
-          {job.isClosed && <span className="rounded bg-sunken px-1.5 text-bad">Closed</span>}
+          {job.isSample && <Badge variant="warning">Sample</Badge>}
+          {job.isClosed && <Badge variant="destructive">Closed</Badge>}
           {!job.isClosed && isNew(job.postedAt) && <span className="font-semibold text-good">New</span>}
         </p>
         <Heading className="mt-0.5 font-display text-lg leading-snug font-semibold break-words sm:text-xl">
@@ -58,16 +60,16 @@ function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: Ro
           </Link>
         </Heading>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden className="size-4 shrink-0 text-muted" />{placesLabel(job.locations)}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />{placesLabel(job.locations)}</span>
           {WORKPLACE_LABELS[job.workplace] && <span>{WORKPLACE_LABELS[job.workplace]}</span>}
-          <span className="text-muted">{postedVerb(job.postedAt)} <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
+          <span className="text-muted-foreground">{postedVerb(job.postedAt)} <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
           <Credit provider={job.provider} />
         </p>
-        {job.snippet && <p className="mt-2.5 line-clamp-2 max-w-prose text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={terms} /></p>}
+        {job.snippet && <p className="mt-2.5 line-clamp-2 max-w-prose text-[0.9375rem] text-muted-foreground"><Highlighted text={job.snippet} terms={terms} /></p>}
         {job.skills.length > 0 && (
           <ul aria-label="Skills" className="mt-3 flex flex-wrap gap-1.5">
-            {job.skills.slice(0, 5).map((s) => <li key={s} className="rounded bg-sunken px-2 py-0.5 text-sm">{s}</li>)}
-            {job.skills.length > 5 && <li className="px-1 py-0.5 text-sm text-muted">{job.skills.length - 5} more</li>}
+            {job.skills.slice(0, 5).map((s) => <Badge key={s} asChild variant="secondary"><li>{s}</li></Badge>)}
+            {job.skills.length > 5 && <li className="px-1 py-0.5 text-sm text-muted-foreground">{job.skills.length - 5} more</li>}
           </ul>
         )}
       </div>
@@ -93,10 +95,10 @@ export function JobListSkeleton({ rows = 5 }: { rows?: number }) {
       <div aria-hidden className="rounded-xl border border-line bg-sheet">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex gap-4 border-b border-line px-5 py-5 last:border-b-0">
-            <div className="skeleton hidden size-11 sm:block" />
+            <Skeleton className="hidden size-11 sm:block" />
             <div className="flex-1 space-y-3">
-              <div className="skeleton h-4 w-28" /><div className="skeleton h-6 w-3/5" />
-              <div className="skeleton h-4 w-2/5" /><div className="skeleton h-4 w-11/12" />
+              <Skeleton className="h-4 w-28" /><Skeleton className="h-6 w-3/5" />
+              <Skeleton className="h-4 w-2/5" /><Skeleton className="h-4 w-11/12" />
             </div>
           </div>
         ))}

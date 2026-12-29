@@ -29,7 +29,7 @@ Search open internships in India, collected from company job boards and Himalaya
 
 ## Tech stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion, PostgreSQL 17, Prisma 7, Zod, Docker Compose, Vitest, Playwright with axe, GitHub Actions.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui on Radix, Motion, PostgreSQL 17, Prisma 7, Zod, Docker Compose, Vitest, Playwright with axe, GitHub Actions.
 
 [EXPLAINED.md](EXPLAINED.md) covers the architecture, algorithms and trade-offs. [docs/BENCHMARK.md](docs/BENCHMARK.md) compares the two search engines.
 

@@ -5,8 +5,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BackLink } from "@/components/back-link";
 import { CompanyMark, Credit, JobList, Shared } from "@/components/job-row";
-import { primaryButton } from "@/components/message";
 import { SaveButton } from "@/components/save-button";
+import { Button } from "@/components/ui/button";
 import { toQueryString } from "@/lib/filters";
 import { CREDITS, excerpt, placesLabel, postedLabel, postedVerb, PROVIDER_LABELS, WORKPLACE_LABELS } from "@/lib/format";
 import { getJob, getSavedIds } from "@/lib/jobs";
@@ -43,7 +43,7 @@ export default async function JobPage({ params }: Props) {
         <header className="flex gap-5 max-sm:flex-col">
           <Shared part="mark" id={job.id}><CompanyMark company={job.company} large /></Shared>
           <div className="min-w-0">
-            <p className="text-lg font-medium text-muted">{job.company}</p>
+            <p className="text-lg font-medium text-muted-foreground">{job.company}</p>
             <h1 className="font-display text-3xl leading-tight font-bold tracking-tight break-words sm:text-4xl"><Shared part="title" id={job.id}><span className="inline-block">{job.title}</span></Shared></h1>
             <p className="mt-3">{placesLabel(job.locations, 25)}</p>
           </div>
@@ -56,15 +56,15 @@ export default async function JobPage({ params }: Props) {
             ) : job.closedAt ? (
               <p className="mb-3 rounded-md bg-sunken px-3 py-2 text-sm"><strong>No longer listed.</strong> The company removed this posting {postedLabel(job.closedAt)}.</p>
             ) : (
-              <a href={job.url} target="_blank" rel="noopener noreferrer" className={`${primaryButton} mb-3 w-full text-center`}>
-                View and apply {listedElsewhere ? `on ${provider}` : `at ${job.company}`}<ArrowUpRight aria-hidden className="size-4 shrink-0" /><span className="sr-only">(opens in a new tab)</span>
-              </a>
+              <Button asChild className="mb-3 w-full text-center"><a href={job.url} target="_blank" rel="noopener noreferrer">
+                View and apply {listedElsewhere ? `on ${provider}` : `at ${job.company}`}<ArrowUpRight aria-hidden /><span className="sr-only">(opens in a new tab)</span>
+              </a></Button>
             )}
             <SaveButton jobId={job.id} title={job.title} initiallySaved={saved.has(job.id)} withLabel />
             {listedElsewhere && <p className="mt-4 text-[0.9375rem]"><Credit provider={job.provider} /></p>}
             <dl className="mt-5 space-y-2.5 text-[0.9375rem]">
               {facts.filter(([, value]) => value).map(([name, value]) => (
-                <div key={name} className="flex justify-between gap-4"><dt className="text-muted">{name}</dt><dd className="text-right font-medium">{value}</dd></div>
+                <div key={name} className="flex justify-between gap-4"><dt className="text-muted-foreground">{name}</dt><dd className="text-right font-medium">{value}</dd></div>
               ))}
             </dl>
           </div>
@@ -75,7 +75,7 @@ export default async function JobPage({ params }: Props) {
             <section className="mb-8">
               <h2 className="mb-3 font-display text-xl font-semibold">Skills mentioned</h2>
               <ul className="flex flex-wrap gap-2">
-                {job.skills.map((s) => <li key={s}><Link href={`/${toQueryString({ skills: [s] })}`} className="inline-flex min-h-11 items-center rounded-md border border-line bg-sheet px-3.5 transition-colors hover:bg-sunken sm:min-h-9">{s}</Link></li>)}
+                {job.skills.map((s) => <li key={s}><Button asChild variant="outline" size="sm" className="border-border font-normal sm:min-h-9"><Link href={`/${toQueryString({ skills: [s] })}`}>{s}</Link></Button></li>)}
               </ul>
             </section>
           )}
@@ -98,8 +98,8 @@ export default async function JobPage({ params }: Props) {
           )}
           <details className="mt-10 border-t border-line pt-3">
             <summary className="min-h-11 py-2 font-semibold">Why this counts as an internship</summary>
-            <p className="mt-1 text-muted">Our classifier gave it {job.classifierScore} points and keeps postings with 5 or more:</p>
-            <ul className="mt-2 list-disc pl-5 text-muted">{job.classifierReasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            <p className="mt-1 text-muted-foreground">Our classifier gave it {job.classifierScore} points and keeps postings with 5 or more:</p>
+            <ul className="mt-2 list-disc pl-5 text-muted-foreground">{job.classifierReasons.map((r) => <li key={r}>{r}</li>)}</ul>
           </details>
         </div>
       </div>

@@ -5,6 +5,7 @@ import * as m from "motion/react-m";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Burst } from "./motion";
+import { Button } from "./ui/button";
 
 type Props = { jobId: string; title: string; initiallySaved: boolean; withLabel?: boolean; refreshOnChange?: boolean };
 
@@ -37,21 +38,22 @@ export function SaveButton({ jobId, title, initiallySaved, withLabel = false, re
 
   return (
     <div className="relative z-10">
-      <button
-        type="button"
+      <Button
+        variant={withLabel ? "outline" : "ghost"}
+        size={withLabel ? "default" : "icon"}
         onClick={toggle}
         aria-pressed={saved}
         aria-label={withLabel ? undefined : `Save ${title}`}
-        className={`flex items-center justify-center gap-2 rounded-md transition-[background-color,scale] hover:bg-sunken active:scale-95 ${withLabel ? "min-h-12 w-full border border-line-strong px-5 font-semibold" : "size-11"}`}
+        className={withLabel ? "w-full" : "active:scale-95"}
       >
         <span className="relative">
           <m.span key={saves} initial={saves > 0 && { scale: 0.5, rotate: -14 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 14 }} className="block">
-            <Bookmark aria-hidden className={`size-5 ${saved ? "fill-primary text-primary" : "text-muted"}`} />
+            <Bookmark aria-hidden className={`size-5 ${saved ? "fill-primary text-primary" : "text-muted-foreground"}`} />
           </m.span>
           {saved && saves > 0 && <Burst key={`burst${saves}`} />}
         </span>
         {withLabel && (saved ? "Saved" : "Save")}
-      </button>
+      </Button>
       <p role="status" className={error ? "absolute right-0 z-20 mt-1 w-56 rounded-md bg-ink px-3 py-2 text-sm text-paper shadow-lg" : "sr-only"}>{error}</p>
     </div>
   );

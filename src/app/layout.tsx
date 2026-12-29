@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
         </MotionProvider>
         <footer className="mt-20 border-t border-line">
-          <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground sm:px-6">
             <p className="max-w-prose">
               Postings come from public job boards and Himalayas, and belong to the companies that wrote them.
               This is an independent student project, not affiliated with any of them.

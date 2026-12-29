@@ -18,7 +18,7 @@ export default async function SourcesPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 pt-10 sm:px-6">
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Where the internships come from</h1>
-      <div className="mt-3 mb-8 max-w-prose space-y-3 text-muted">
+      <div className="mt-3 mb-8 max-w-prose space-y-3 text-muted-foreground">
         <p>
           Companies publish their openings through services such as Greenhouse, Lever, Ashby and Workable. We read those public job boards on a schedule, keep only the internships in India and link you to the original posting.
         </p>
@@ -34,7 +34,7 @@ export default async function SourcesPage() {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-sheet" tabIndex={0} role="region" aria-label="Job boards">
           <table className="w-full text-left text-[0.9375rem]">
-            <thead className="border-b border-line text-sm text-muted">
+            <thead className="border-b border-line text-sm text-muted-foreground">
               <tr>
                 {["Company", "Provider", "Status"].map((h) => <th key={h} scope="col" className="px-4 py-3 font-medium first:pl-5">{h}</th>)}
                 {["Postings", "Internships", "Checked"].map((h) => <th key={h} scope="col" className="px-4 py-3 text-right font-medium last:pr-5">{h}</th>)}
@@ -48,7 +48,7 @@ export default async function SourcesPage() {
                   <td className={`px-4 py-3 font-medium whitespace-nowrap ${STATUS[s.status]?.color}`}>{STATUS[s.status]?.label}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.fetched.toLocaleString("en")}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.kept - s.duplicates}</td>
-                  <td className="py-3 pr-5 pl-4 text-right whitespace-nowrap text-muted">{agoLabel(s.finishedAt)}</td>
+                  <td className="py-3 pr-5 pl-4 text-right whitespace-nowrap text-muted-foreground">{agoLabel(s.finishedAt)}</td>
                 </tr>
               ))}
             </tbody>

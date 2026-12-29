@@ -174,13 +174,27 @@ The server reads the open postings once and works out all three periods, so swit
 - **Adzuna is left out**, because its terms ask for a licence before figures from its listings are published ([src/lib/dashboard.ts:7](src/lib/dashboard.ts#L7)). The total can then be lower than on the home page.
 - **Charts are plain HTML and CSS**, without a chart library. They work before scripts load, can be read with the arrow keys, and have a table behind them. The colours were checked for colour blindness in both modes.
 
+## Interface components
+
+Buttons, inputs, selects, checkboxes, badges, skeletons and the filter sheet are [shadcn/ui](https://ui.shadcn.com) components in `src/components/ui`. shadcn copies the source into the project instead of hiding it in a package, so these files are ours to change:
+
+- **One palette.** The names shadcn expects, such as `--card` and `--border`, point at the site's own colours ([src/app/globals.css:38](src/app/globals.css#L38)). Dark mode follows the system and needs no second list.
+- **Sizes for fingers.** The originals are 24 to 36 pixels high. Here most controls are at least 44, and have a minimum height so long company names can wrap ([src/components/ui/button.tsx:5](src/components/ui/button.tsx#L5)).
+- **One focus style.** The site's outline replaces shadcn's soft ring, so the keyboard focus looks the same everywhere.
+- **Selects stay native** ([src/components/ui/native-select.tsx:5](src/components/ui/native-select.tsx#L5)), because phones then show their usual picker.
+- **The filter sheet uses Radix Dialog** ([src/components/ui/sheet.tsx:13](src/components/ui/sheet.tsx#L13)): focus stays inside, Escape closes it, and the page behind does not scroll.
+
+Two costs: about 34 kB more compressed JavaScript per page (240 to 274 kB on the home page), and updates from shadcn have to be merged by hand. Its card, table and alert were left out, because they would not have improved this site. The alert, for example, makes screen readers announce ordinary notes as urgent.
+
+To add a component, run `npx shadcn@latest add <name>`. Do not run `init` again: it replaces the colours and the font. The state names that components rely on are copied into `globals.css`; add any that a new component needs from `shadcn/tailwind.css`.
+
 ## Motion in the interface
 
 Code: [src/components/motion.tsx](src/components/motion.tsx) and [src/app/globals.css](src/app/globals.css). Three tools are used, each where it fits best:
 
 | Tool | Used for | Why |
 | --- | --- | --- |
-| CSS | The headline, the highlighter strokes, the filter sheet, growing bars | Runs before any script has loaded, so nothing is missing on a slow connection |
+| CSS | The headline, the highlighter strokes, the filter sheet, growing bars | Needs no animation code. The headline and bars run before any script has loaded, so nothing is missing on a slow connection |
 | [Motion](https://motion.dev) | Rows that change place, the pile of postings, filter chips, the save button, the dashboard switches, ranks and counting numbers | Animates layout changes and elements that are being removed |
 | React `ViewTransition` | A posting's logo and title on the way to its own page | Connects two different pages, which Motion cannot do across a route change |
 
