@@ -1,0 +1,236 @@
+# How Internship Finder works
+
+This document explains the architecture, each algorithm, the trade-offs, and 20 interview questions with answers. Links point to the code.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  GH[Greenhouse API] --> E
+  LV[Lever API] --> E
+  subgraph ETL["ETL: scheduler container, npm run etl or cron endpoint"]
+    E[Extract<br>timeouts, retries, paging] --> T[Transform<br>validate, classify, normalise, deduplicate]
+    T --> L[Load<br>upsert changes, close missing]
+  end
+  L --> PG[(PostgreSQL<br>jobs, tsvector, run history)]
+  L -->|version + 1| PG
+  PG -->|when the version changes| IX[In-memory BM25 index]
+  subgraph WEB["Next.js"]
+    IX --> S[Search service<br>filters, cache]
+    S --> UI[Pages and JSON API]
+  end
+  PG -->|full-text search, browsing, rows to show| S
+```
+
+PostgreSQL is the only source of truth. The BM25 index is a copy that can be thrown away and rebuilt at any time.
+
+| Part | Where |
+| --- | --- |
+| Job board clients | [src/lib/etl/greenhouse.ts](src/lib/etl/greenhouse.ts), [src/lib/etl/lever.ts](src/lib/etl/lever.ts) |
+| Pipeline | [src/lib/etl/pipeline.ts:184](src/lib/etl/pipeline.ts#L184) |
+| Search service | [src/lib/search/service.ts:88](src/lib/search/service.ts#L88) |
+| Database schema | [prisma/schema.prisma](prisma/schema.prisma) |
+| Search page | [src/app/(search)/page.tsx](src/app/%28search%29/page.tsx) |
+| Scheduler | [scripts/scheduler.ts](scripts/scheduler.ts) and [src/app/api/cron/refresh/route.ts](src/app/api/cron/refresh/route.ts) |
+
+### What happens during a refresh
+
+1. A PostgreSQL advisory lock makes sure that only one refresh runs ([src/lib/etl/pipeline.ts:51](src/lib/etl/pipeline.ts#L51)).
+2. Four boards are processed at a time. Each one is fetched, transformed and loaded in its own transaction, so one broken board cannot affect another ([src/lib/etl/pipeline.ts:132](src/lib/etl/pipeline.ts#L132)).
+3. Every board leaves a row with its status, attempts, counts and error. The Sources page shows these rows.
+4. If anything changed, the search version goes up by one.
+
+### What happens during a search
+
+1. The address bar is parsed and validated ([src/lib/filters.ts:25](src/lib/filters.ts#L25)).
+2. The service checks the search version at most every five seconds and rebuilds the index if it moved ([src/lib/search/service.ts:97](src/lib/search/service.ts#L97)).
+3. A cache answers repeated searches. Otherwise BM25 or PostgreSQL ranks the matches.
+4. Only the 20 rows on the page are loaded from PostgreSQL.
+
+## Algorithms
+
+### Internship classifier
+
+Code: [src/lib/etl/classifier.ts:67](src/lib/etl/classifier.ts#L67). Labelled cases: [tests/fixtures/classifier-cases.ts](tests/fixtures/classifier-cases.ts).
+
+Each rule adds or subtracts points, and 5 points or more means internship.
+
+- A clear title ("Intern", "Co-op", "Werkstudent") is worth 6, enough by itself.
+- The employment type and category that the company chose are worth up to 5 and 3.
+- Titles about running internships ("Internship Coordinator") lose 8, and senior titles lose 6.
+- Description text can tip a close call but never decides alone, because graduate jobs and career events mention internships too.
+- Word boundaries keep out "Internal", "International" and "Internist".
+
+The rules were adjusted after reading the results for 13,792 live postings. For example, "20 years of experience" in a company introduction used to reject real internships, so a clear title now outranks it.
+
+### Deduplication
+
+Code: [src/lib/etl/dedupe.ts:35](src/lib/etl/dedupe.ts#L35).
+
+Companies often post one role once per city. Comparing every pair would be O(n²), so:
+
+1. **Blocking**: only postings with the same company and title are compared.
+2. **Shingling**: each description becomes a set of three-word phrases.
+3. **Jaccard similarity**: shared phrases divided by all phrases. At 0.85 or more, the postings are merged into one with several locations and links.
+
+The lowest id is always kept, so the result does not depend on the order of the API's answer.
+
+### Retries
+
+Code: [src/lib/etl/http.ts:48](src/lib/etl/http.ts#L48).
+
+Timeouts, dropped connections, 429 and 5xx answers are retried up to four attempts. The wait is random between 0 and `base × 2^(attempt − 1)`, which is called full jitter and stops many clients from retrying at the same moment. A `Retry-After` header is respected. A 404 is not retried, because waiting will not fix it.
+
+### Tokenising and stemming
+
+Code: [src/lib/text/tokenize.ts:38](src/lib/text/tokenize.ts#L38) and [src/lib/text/stemmer.ts:116](src/lib/text/stemmer.ts#L116).
+
+The tokeniser keeps symbols that matter ("C++", "C#", "Node.js") and gives spelling variants one form ("front-end", "front end", "frontend"). The Porter stemmer then removes suffixes in five steps, so "engineer" and "engineering" match.
+
+### Inverted index and BM25F
+
+Code: [src/lib/search/inverted-index.ts:50](src/lib/search/inverted-index.ts#L50).
+
+An inverted index maps each term to the documents that contain it, like the index of a book. BM25F scores a document for each query term:
+
+```
+tf(t, d)    = Σ over fields f:  weight_f × count(t, d, f) / (1 − b_f + b_f × len(d, f) / avgLen_f)
+idf(t)      = ln(1 + (N − df + 0.5) / (df + 0.5))
+score(q, d) = Σ over terms t:   idf(t) × tf × (k1 + 1) / (tf + k1)
+```
+
+- **idf**: rare words count more than common ones.
+- **k1 = 1.2**: repeating a word helps less and less.
+- **b**: long texts are penalised, because they contain more words by chance.
+- **Field weights**: a match in the title counts five times as much as one in the description ([src/lib/search/service.ts:17](src/lib/search/service.ts#L17)).
+
+With a single field this is exactly BM25, and a test compares it with a hand-written calculation ([tests/unit/search.test.ts](tests/unit/search.test.ts)). Everything that does not depend on the query is computed when the index is built, into typed arrays. A search walks the lists from the rarest term to the most common one.
+
+If no posting has every word, the search is repeated with "any word" and the page says so.
+
+### Top-k selection
+
+Code: [src/lib/search/top-k.ts:5](src/lib/search/top-k.ts#L5).
+
+A page needs 20 results, not a full sort. A min-heap of size k keeps the best k seen so far, which takes O(n log k) instead of O(n log n).
+
+### Typo correction
+
+Code: [src/lib/search/inverted-index.ts:190](src/lib/search/inverted-index.ts#L190) and [src/lib/text/edit-distance.ts:5](src/lib/text/edit-distance.ts#L5).
+
+Only a word that is not in the index is corrected. The closest indexed term with the same first letter wins: one edit for short words, two for words of eight letters or more. Swapped neighbours count as one edit. The more common term wins a tie, and the page always shows what was corrected.
+
+### PostgreSQL full-text search
+
+Code: [src/lib/search/service.ts:267](src/lib/search/service.ts#L267) and [prisma/migrations/20261229000000_init/migration.sql](prisma/migrations/20261229000000_init/migration.sql).
+
+A generated `tsvector` column holds the stemmed words with weights A to D, and a GIN index makes it searchable. PostgreSQL keeps it up to date by itself. Ranking uses `ts_rank_cd`, which rewards words that are close together but has no idf.
+
+### Highlighting and extracts
+
+Code: [src/lib/text/highlight.ts:8](src/lib/text/highlight.ts#L8).
+
+Highlighting compares stems, so searching "engineer" marks "Engineering". The extract is the window of text with the most different matching words, found with two pointers.
+
+### Caching
+
+| Layer | What it holds | When it is refreshed |
+| --- | --- | --- |
+| BM25 index | All open postings | When the search version changes |
+| LRU cache ([src/lib/lru-cache.ts:2](src/lib/lru-cache.ts#L2)) | 500 recent searches | After 60 seconds, or a new version |
+| HTTP headers on `/api/jobs` | Answers in a CDN | After 60 seconds, in the background |
+
+The version is part of the cache key, so old entries are simply never read again.
+
+## BM25 or PostgreSQL?
+
+Full numbers: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+- **Relevance** is about equal on clean queries. With typos BM25 is much better, because PostgreSQL has no correction.
+- **Speed**: the in-memory index answers in well under a millisecond. PostgreSQL took about 20 ms for 1,000 postings and about 400 ms for 20,000, mostly spent ranking.
+- **Cost**: the index uses memory in every web process and has to be rebuilt after a change. PostgreSQL needs neither.
+
+For a few hundred postings both are fast enough. In most products I would start with PostgreSQL, and move to a search engine when ranking quality or scale demands it.
+
+## Design trade-offs
+
+| Decision | Gain | Price |
+| --- | --- | --- |
+| Rules instead of a trained classifier | Explainable, no training data | New phrases need new rules |
+| Index in memory | Very fast, no extra service | Memory and rebuild time in each process |
+| Rebuild the whole index | Simple and always correct | Wasteful for very large collections |
+| Anonymous cookie instead of accounts | Works at once, stores no personal data | The list is lost with the cookie |
+| Plain text descriptions | No risk from foreign HTML | Loses some formatting |
+| Show an extract and link to the source | Respects the company's posting | One more click for the full text |
+| Do not close postings after an empty or unreadable answer | A provider's mistake cannot empty the site | A closed job may stay visible for up to 14 days |
+| Fetch whole boards | One request for most boards | Downloads many jobs that are not internships |
+
+## Known limits
+
+- Greenhouse has no workplace field, so most of its postings do not say remote, hybrid or on-site. The filter shows how many are unknown.
+- Some companies reuse one posting for years. The publish date is then old although the job is open, so the page says "Listed since".
+- Skills come from a fixed list of about 60 names.
+- The labelled sets for the classifier and the benchmark are small and were written by the project's author.
+- There is no rate limiting. A public deployment should add it at the edge.
+
+## 20 interview questions
+
+**1. Walk me through the architecture.**
+A scheduled ETL reads public job boards, keeps internships and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:184](src/lib/etl/pipeline.ts#L184) and [src/lib/search/service.ts:97](src/lib/search/service.ts#L97).
+
+**2. How do you make the pipeline idempotent?**
+A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:80](tests/integration/pipeline.test.ts#L80).
+
+**3. What if a job board is down?**
+Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:165](src/lib/etl/pipeline.ts#L165).
+
+**4. What if a board suddenly returns an empty list?**
+Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:146](src/lib/etl/pipeline.ts#L146).
+
+**5. Why use jitter in the backoff?**
+Without it, all clients that failed together retry together and overload the server again. Random waits spread them out: [src/lib/etl/http.ts:40](src/lib/etl/http.ts#L40).
+
+**6. How do you stop two refreshes from running at once?**
+With `pg_try_advisory_lock` on a dedicated connection. If the process dies, the connection closes and PostgreSQL releases the lock. A status flag in a table could stay stuck after a crash: [src/lib/etl/pipeline.ts:51](src/lib/etl/pipeline.ts#L51).
+
+**7. Why rules and not machine learning for the classifier?**
+The vocabulary is small, mistakes must be explainable, and I had no labelled data. The labelled cases I have now would be the start of a test set for a model: [src/lib/etl/classifier.ts:14](src/lib/etl/classifier.ts#L14).
+
+**8. How do you know the classifier works?**
+More than 50 labelled cases, mostly real titles including traps such as "Internal Audit Intern" and "Internal Audit Manager". I also read the borderline decisions on all live postings. I have not measured recall on a large independent sample, so I would not quote an accuracy figure.
+
+**9. Explain BM25 in simple words.**
+A document ranks high if it contains the rare words of the query, several times but with less and less benefit, and is not just matching because it is long: [src/lib/search/inverted-index.ts:50](src/lib/search/inverted-index.ts#L50).
+
+**10. How does BM25 differ from TF-IDF?**
+Term frequency saturates through k1 instead of growing without limit, and length normalisation can be tuned with b.
+
+**11. What does the F in BM25F add?**
+Fields. Counts are weighted and normalised per field *before* saturation. Adding separate BM25 scores per field would let a word that appears in every field score several times.
+
+**12. What is the complexity of a search?**
+O(P + M log k). P is the total length of the posting lists for the query, M is the number of matches and k is offset plus page size. It does not depend on the length of the documents.
+
+**13. How do you keep the index and the database consistent?**
+The version is read before the rows. If a write happens in between, the index may already have the new rows under the old version, which only causes one extra rebuild. Reading it afterwards could hide a change. The app can be up to five seconds behind: [src/lib/search/service.ts:103](src/lib/search/service.ts#L103).
+
+**14. How would you scale to a million postings?**
+Move the index out of the web process, to OpenSearch or a similar engine, and update it incrementally. Page by cursor instead of offset, and partition the ETL by board through a queue. PostgreSQL would stay the source of truth.
+
+**15. How do you prevent SQL injection in the raw search query?**
+Every value goes through Prisma's tagged template and becomes a bound parameter. The location is also reduced to letters, digits and spaces, so it cannot contain `LIKE` wildcards. Tests send hostile input: [tests/integration/search.test.ts:46](tests/integration/search.test.ts#L46).
+
+**16. And cross-site scripting, since the descriptions come from strangers?**
+HTML is stripped before it is stored, and React escapes the text when it is shown. There is no `dangerouslySetInnerHTML`. Links must be http or https, which is checked when a posting is read: [src/lib/etl/greenhouse.ts:14](src/lib/etl/greenhouse.ts#L14).
+
+**17. How do saved items work without accounts?**
+The browser gets a random id in an HttpOnly, SameSite cookie. The database stores only its SHA-256 hash, so a leaked table cannot be used to read anybody's list: [src/lib/visitor.ts:14](src/lib/visitor.ts#L14).
+
+**18. Filters exist twice, in memory and in SQL. Is that not risky?**
+It is, so an integration test runs 11 filter combinations through both engines and expects identical results. Whole-word matching avoids "India" finding "Indianapolis" in both: [tests/integration/search.test.ts:60](tests/integration/search.test.ts#L60).
+
+**19. What did testing on real data teach you?**
+Lever's documentation says `on-site` but the API answers `onsite`. Greenhouse's HTML is encoded twice. Company boilerplate rejected real internships. In my benchmark I first timed only half of PostgreSQL's work for one query, which I noticed because the two PostgreSQL columns did not fit together.
+
+**20. What would you improve next?**
+Email alerts for saved searches, a larger independently labelled test set, more providers behind the same interface, rate limiting, and an estimate of the workplace type from the description.
