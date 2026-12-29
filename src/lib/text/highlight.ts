@@ -46,6 +46,6 @@ export function snippet(text: string, terms: ReadonlySet<string>, length = 190):
   if (start > 0 && /\S/.test(text[start - 1]!)) start += /^\S*\s*/.exec(text.slice(start))![0].length;
   let end = Math.min(text.length, start + length);
   if (end < text.length) end = Math.max(start + 1, text.lastIndexOf(" ", end));
-  const body = text.slice(start, end).replace(/•/g, " ").replace(/\s+/g, " ").trim();
+  const body = text.slice(start, end).replace(/\s*•\s*/g, " · ").replace(/\s+/g, " ").replace(/^ ?· /, "").trim();
   return `${start > 0 && hits.length ? "… " : ""}${body}${end < text.length ? " …" : ""}`;
 }

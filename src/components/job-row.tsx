@@ -1,0 +1,81 @@
+import { MapPin } from "lucide-react";
+import Link from "next/link";
+import { isNew, placesLabel, postedLabel, WORKPLACE_LABELS } from "@/lib/format";
+import type { JobSummary } from "@/lib/search/service";
+import { highlight } from "@/lib/text/highlight";
+import { SaveButton } from "./save-button";
+
+export function Highlighted({ text, terms }: { text: string; terms: ReadonlySet<string> }) {
+  return highlight(text, terms).map((s, i) => (s.hit ? <mark key={i}>{s.text}</mark> : s.text));
+}
+
+export function CompanyMark({ company, large = false }: { company: string; large?: boolean }) {
+  const initials = company.split(/[\s&]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  return (
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-lg bg-sunken font-display font-bold text-primary ${large ? "size-16 text-2xl" : "size-11 text-base"}`}>
+      {initials}
+    </span>
+  );
+}
+
+type Props = { job: JobSummary; terms?: ReadonlySet<string>; saved: boolean; refreshOnChange?: boolean; level?: 2 | 3 };
+const NO_TERMS: ReadonlySet<string> = new Set();
+
+export function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: Props) {
+  const Heading = `h${level}` as const;
+  return (
+    <li className="group relative flex gap-4 border-b border-line px-4 py-5 transition-colors last:border-b-0 hover:bg-sunken/50 sm:px-5">
+      <div className="hidden sm:block"><CompanyMark company={job.company} /></div>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted">
+          <Highlighted text={job.company} terms={terms} />
+          {job.isSample && <span className="rounded bg-warn-soft px-1.5 text-warn">Sample</span>}
+          {job.isClosed && <span className="rounded bg-sunken px-1.5 text-bad">Closed</span>}
+          {!job.isClosed && isNew(job.postedAt) && <span className="font-semibold text-good">New</span>}
+        </p>
+        <Heading className="mt-0.5 font-display text-lg leading-snug font-semibold break-words sm:text-xl">
+          {/* The link covers the whole row; the save button sits above it. */}
+          <Link href={`/jobs/${job.id}`} className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0">
+            <Highlighted text={job.title} terms={terms} />
+          </Link>
+        </Heading>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden className="size-4 shrink-0 text-muted" />{placesLabel(job.locations)}</span>
+          {WORKPLACE_LABELS[job.workplace] && <span>{WORKPLACE_LABELS[job.workplace]}</span>}
+          <span className="text-muted">Posted <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
+        </p>
+        {job.snippet && <p className="mt-2.5 line-clamp-2 max-w-prose text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={terms} /></p>}
+        {job.skills.length > 0 && (
+          <ul aria-label="Skills" className="mt-3 flex flex-wrap gap-1.5">
+            {job.skills.slice(0, 5).map((s) => <li key={s} className="rounded bg-sunken px-2 py-0.5 text-sm">{s}</li>)}
+            {job.skills.length > 5 && <li className="px-1 py-0.5 text-sm text-muted">{job.skills.length - 5} more</li>}
+          </ul>
+        )}
+      </div>
+      <div className="-mt-1 -mr-2"><SaveButton key={`${job.id}${saved}`} jobId={job.id} title={job.title} initiallySaved={saved} refreshOnChange={refreshOnChange} /></div>
+    </li>
+  );
+}
+
+export const JobList = ({ children }: { children: React.ReactNode }) => (
+  <ul className="overflow-clip rounded-xl border border-line bg-sheet">{children}</ul>
+);
+
+export function JobListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading internships</span>
+      <div aria-hidden className="rounded-xl border border-line bg-sheet">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex gap-4 border-b border-line px-5 py-5 last:border-b-0">
+            <div className="skeleton hidden size-11 sm:block" />
+            <div className="flex-1 space-y-3">
+              <div className="skeleton h-4 w-28" /><div className="skeleton h-6 w-3/5" />
+              <div className="skeleton h-4 w-2/5" /><div className="skeleton h-4 w-11/12" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

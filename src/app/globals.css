@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/* Palette: the job-board blue from the UI/UX Pro Max data, deepened to ink, plus a highlighter for matches. */
+:root {
+  color-scheme: light;
+  --paper: #f2f6fa;
+  --sheet: #ffffff;
+  --sunken: #e8eef5;
+  --ink: #0b2239;
+  --muted: #475b70;
+  --line: #d3dee9;
+  --line-strong: #8296ab;
+  --band: #0b2239;
+  --band-ink: #f4f8fc;
+  --band-muted: #b4c6d9;
+  --primary: #0a58a8;
+  --primary-hover: #08467f;
+  --on-primary: #ffffff;
+  --marker: #dcf26b;
+  --on-marker: #16240a;
+  --good: #14663a;
+  --warn: #7a4a00;
+  --warn-soft: #fff3d6;
+  --bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #091420;
+    --sheet: #0f1d2c;
+    --sunken: #172a3d;
+    --ink: #e6eef6;
+    --muted: #9fb3c7;
+    --line: #22374d;
+    --line-strong: #5f7a94;
+    --band: #0e2740;
+    --band-ink: #f4f8fc;
+    --band-muted: #b4c6d9;
+    --primary: #7cbbff;
+    --primary-hover: #a5d0ff;
+    --on-primary: #06213d;
+    --marker: #d5ee5c;
+    --on-marker: #16240a;
+    --good: #72d69c;
+    --warn: #ffd27a;
+    --warn-soft: #33270d;
+    --bad: #ff9a8f;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --color-band-muted: var(--band-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-marker: var(--marker);
+  --color-on-marker: var(--on-marker);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-public-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  a, button, summary, select, label:has(input) { touch-action: manipulation; }
+  button:not(:disabled), select, summary, label:has(input:is([type="checkbox"], [type="radio"])) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+  .on-band :focus-visible { outline-color: var(--marker); }
+  mark { background: var(--marker); color: var(--on-marker); border-radius: 3px; padding: 0 0.12em; margin: 0 -0.12em; box-decoration-break: clone; }
+  dialog { color: inherit; }
+}
+
+/* The headline's highlighter stroke is drawn once, when the page opens. */
+.stroke {
+  color: var(--on-marker);
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 / 100% 100%;
+  border-radius: 0.12em;
+  padding: 0 0.14em;
+  margin: 0 -0.04em;
+  box-decoration-break: clone;
+}
+.skeleton { background: var(--sunken); border-radius: 6px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stroke { animation: stroke 700ms cubic-bezier(0.22, 1, 0.36, 1) 150ms backwards; }
+  .skeleton { animation: pulse 1.4s ease-in-out infinite alternate; }
+  dialog[open] { animation: sheet 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .busy-bar::after { animation: busy 1s ease-in-out infinite; }
+  @keyframes stroke { from { background-size: 0 100%; color: var(--band-ink); } }
+  @keyframes pulse { to { opacity: 0.45; } }
+  @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+}
+.busy-bar { overflow: hidden; }
+.busy-bar::after { content: ""; display: block; height: 100%; width: 33%; background: var(--primary); }

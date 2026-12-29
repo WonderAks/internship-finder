@@ -154,6 +154,18 @@ export class SearchService {
     return result;
   }
 
+  /** Other open postings that share the most telling words of this title. */
+  async similar(job: { id: string; title: string; skills: string[] }, limit = 3): Promise<JobSummary[]> {
+    const { index } = await this.current();
+    // Words that nearly every posting has say nothing about the field.
+    const title = job.title.replace(/\b(?:intern(?:ship)?|co-?op|summer|autumn|fall|winter|spring|20\d\d|program(?:me)?)\b/gi, " ");
+    const ids = index
+      .search(`${title} ${job.skills.slice(0, 4).join(" ")}`, { mode: "any", limit: limit + 1, tieBreak: byNewest })
+      .hits.map((h) => h.id).filter((id) => id !== job.id).slice(0, limit);
+    const rows = new Map((await this.db.job.findMany({ where: { id: { in: ids } }, select: summaryColumns })).map((r) => [r.id, r]));
+    return ids.flatMap((id) => (rows.has(id) ? [toSummary(rows.get(id)!)] : []));
+  }
+
   private async execute(filters: Filters, snapshot: Snapshot): Promise<SearchResult> {
     const query = expandShorthand(filters.q);
     const ranked = query && filters.engine === "bm25" && filters.sort === "relevance"
