@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { countablePostings } from "@/lib/dashboard";
 import { createDb } from "@/lib/db";
 import { AlreadyRunningError, runEtl } from "@/lib/etl/pipeline";
 import type { Source } from "@/lib/etl/types";
@@ -97,6 +98,16 @@ describe("runEtl", () => {
     expect(design).toMatchObject({ locations: ["Mumbai, India", "Pune, India"], workplace: "REMOTE", skills: ["Figma"] });
     expect(design.alternates).toEqual([{ location: "Pune, India", url: "https://jobs.lever.co/globex/b" }]);
     expect(await db.etlSourceRun.count({ where: { runId: summary.runId } })).toBe(2);
+  });
+
+  it("builds dashboard figures from open postings only, and never from Adzuna", async () => {
+    await run();
+    const companies = async () => (await countablePostings(db, false)).map((job) => job.company).sort();
+    expect(await companies()).toEqual(["Acme", "Acme", "Globex"]);
+    await db.job.updateMany({ where: { company: "Globex" }, data: { provider: "ADZUNA" } });
+    expect(await companies()).toEqual(["Acme", "Acme"]);
+    await db.job.updateMany({ where: { company: "Acme" }, data: { closedAt: new Date() } });
+    expect(await companies()).toEqual([]);
   });
 
   it("leaves out internships that are not in India", async () => {

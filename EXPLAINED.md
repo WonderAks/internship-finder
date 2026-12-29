@@ -162,14 +162,26 @@ Highlighting compares stems, so searching "engineer" marks "Engineering". The ex
 
 The version is part of the cache key, so old entries are simply never read again.
 
+## Dashboard
+
+Code: [src/lib/dashboard-shared.ts:66](src/lib/dashboard-shared.ts#L66) and [src/components/dashboard.tsx:15](src/components/dashboard.tsx#L15).
+
+The server reads the open postings once and works out all three periods, so switching needs no request. This is fine for a few hundred postings. For many thousands, PostgreSQL should do the counting.
+
+- **Same window as the search.** "Past week" means 7 x 24 hours in both places. Skill, workplace and most city links show the same number as their bar. Company links search by name, and "Delhi" covers Delhi NCR, so those can find more. The page says so.
+- **Days in Indian time.** A posting from 00:30 in Delhi is still the day before in UTC. Seven days of 24 hours touch eight calendar days, so all eight columns are shown and add up to the total.
+- **Open postings only.** Closed ones are missing from old weeks, so the columns do not show how hiring changed. A note under the chart says this.
+- **Adzuna is left out**, because its terms ask for a licence before figures from its listings are published ([src/lib/dashboard.ts:7](src/lib/dashboard.ts#L7)). The total can then be lower than on the home page.
+- **Charts are plain HTML and CSS**, without a chart library. They work before scripts load, can be read with the arrow keys, and have a table behind them. The colours were checked for colour blindness in both modes.
+
 ## Motion in the interface
 
 Code: [src/components/motion.tsx](src/components/motion.tsx) and [src/app/globals.css](src/app/globals.css). Three tools are used, each where it fits best:
 
 | Tool | Used for | Why |
 | --- | --- | --- |
-| CSS | The headline, the highlighter strokes, the filter sheet | Runs before any script has loaded, so nothing is missing on a slow connection |
-| [Motion](https://motion.dev) | Rows that change place, the pile of postings, filter chips, the save button | Animates layout changes and elements that are being removed |
+| CSS | The headline, the highlighter strokes, the filter sheet, growing bars | Runs before any script has loaded, so nothing is missing on a slow connection |
+| [Motion](https://motion.dev) | Rows that change place, the pile of postings, filter chips, the save button, the dashboard switches, ranks and counting numbers | Animates layout changes and elements that are being removed |
 | React `ViewTransition` | A posting's logo and title on the way to its own page | Connects two different pages, which Motion cannot do across a route change |
 
 - **Layout changes** use the FLIP idea: measure the old and new place, jump to the new one, then animate the difference as a transform. The browser does not have to lay out the page again for every frame ([src/components/motion.tsx:26](src/components/motion.tsx#L26)).
@@ -224,7 +236,7 @@ For a few hundred postings both are fast enough. In most products I would start 
 A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:206](src/lib/etl/pipeline.ts#L206) and [src/lib/search/service.ts:100](src/lib/search/service.ts#L100).
 
 **2. How do you make the pipeline idempotent?**
-A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:112](tests/integration/pipeline.test.ts#L112).
+A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:123](tests/integration/pipeline.test.ts#L123).
 
 **3. What if a job board is down?**
 Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:185](src/lib/etl/pipeline.ts#L185).

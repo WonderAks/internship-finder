@@ -11,6 +11,7 @@ Search open internships in India, collected from company job boards and Himalaya
 - **Search** with a custom inverted index and BM25F ranking, typo correction and highlighted matches. Switch to PostgreSQL full-text search on the page to compare.
 - **India only.** Postings elsewhere are left out, "Bangalore" and "Bengaluru" are the same city, and a search for "Karnataka" or "Delhi NCR" finds the cities in it.
 - **Filters** for location, workplace, skills and date posted. Every search has its own link.
+- **Dashboard** with the most wanted skills, companies and cities, postings over time and the remote share. One switch changes the period for everything, and each bar opens the matching search.
 - **Saved internships** without an account.
 - **ETL pipeline** with retries, validation, deduplication, upserts, JSON logs and a status page for every board.
 - **Classifier** that tells "Internal Audit Intern" from "Internal Audit Manager" and explains each decision.
@@ -21,6 +22,8 @@ Search open internships in India, collected from company job boards and Himalaya
 | Search | Posting |
 | --- | --- |
 | ![Search results with highlighted words](docs/screenshots/search.png) | ![An internship with its skills and the link to apply](docs/screenshots/detail.png) |
+| **Dashboard** | **Dashboard, past month** in dark mode |
+| ![Dashboard with figures and charts](docs/screenshots/dashboard.png) | ![Dashboard for the past month in dark mode](docs/screenshots/dashboard-dark.png) |
 | **Dark mode** follows the system setting | **Mobile** with a filter sheet |
 | ![Search results in dark mode](docs/screenshots/dark.png) | <img src="docs/screenshots/mobile.png" alt="Search results on a phone" width="49%"> <img src="docs/screenshots/mobile-filters.png" alt="Filters on a phone" width="49%"> |
 

@@ -182,12 +182,56 @@ test("works without a mouse", async ({ page }) => {
   await expect(page).toHaveURL(/\/jobs\//);
 });
 
+test("dashboard: the period changes every figure, and links open the same postings", async ({ page }) => {
+  await page.goto("/dashboard");
+  const main = page.getByRole("main");
+  const status = main.getByRole("status");
+  await expect(status).toContainText("50 internships at");
+  await expect(main.getByText(/^Sample data\./)).toBeVisible();
+  await main.getByRole("button", { name: "Past month" }).click();
+  await expect(main.getByRole("button", { name: "Past month" })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("heading", { name: "Posted per day" })).toBeVisible();
+  const total = Number.parseInt((await status.textContent())!);
+  expect(total).toBeLessThan(50);
+  // The table behind the chart holds the same postings as the headline number.
+  await main.getByText("Show as a table").click();
+  const cells = await main.getByRole("cell").allTextContents();
+  expect(cells.reduce((sum, n) => sum + Number(n), 0)).toBe(total);
+
+  const skill = main.getByRole("region", { name: "Most common" }).getByRole("link").first();
+  // The animated number is hidden from screen readers, which get this one.
+  const count = Number.parseInt((await skill.locator(".sr-only").first().textContent())!);
+  await skill.click();
+  await expect(page).toHaveURL(/skills=.*posted=30|posted=30.*skills=/);
+  await expect(page.getByRole("heading", { name: new RegExp(`^${count} internships?`) })).toBeVisible();
+});
+
+test("dashboard: the chart can be read with the keyboard", async ({ page }) => {
+  await page.goto("/dashboard");
+  const chart = page.getByRole("main").getByRole("group", { name: /^Column chart/ });
+  await chart.focus();
+  const reading = chart.locator("[aria-live]");
+  await expect(reading).toContainText(/^Week of .+: \d+ internships?$/);
+  const last = (await reading.textContent())!;
+  await page.keyboard.press("ArrowLeft");
+  await expect(reading).not.toHaveText(last);
+  await page.keyboard.press("Escape");
+  await expect(reading).toHaveText("");
+});
+
+test("dashboard: numbers and charts are there before the scripts have loaded", async ({ page }) => {
+  await page.route("**/*.js*", (route) => route.abort());
+  await page.goto("/dashboard");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("50 internships at");
+  await expect(page.getByRole("region", { name: "Most common" }).getByRole("link")).toHaveCount(7);
+});
+
 for (const scheme of ["light", "dark"] as const) {
   test(`has no accessibility violations or sideways scrolling in ${scheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("/?q=python");
     const detail = await rows(page).first().getByRole("link").getAttribute("href");
-    for (const path of ["/", "/?q=python&skills=SQL", "/?q=zzzzqqqq", detail!, "/saved", "/sources"]) {
+    for (const path of ["/", "/?q=python&skills=SQL", "/?q=zzzzqqqq", detail!, "/saved", "/sources", "/dashboard"]) {
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       expect(violations.map((v) => `${path} ${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
