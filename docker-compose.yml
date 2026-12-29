@@ -1,0 +1,53 @@
+name: internship-finder
+
+# Local development credentials only. The ports bind to this machine, not to the network.
+x-app-env: &app-env
+  DATABASE_URL: postgresql://internships:internships@db:5432/internships?schema=public
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  CRON_SECRET: ${CRON_SECRET:-}
+  REFRESH_INTERVAL_MINUTES: ${REFRESH_INTERVAL_MINUTES:-360}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: internships
+      POSTGRES_PASSWORD: internships
+      POSTGRES_DB: internships
+    ports: ["127.0.0.1:5434:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U internships -d internships"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Applies migrations and loads the labelled sample data, then exits.
+  migrate:
+    build: { context: ., target: tools }
+    command: sh -c "npx prisma migrate deploy && npm run db:seed"
+    environment: *app-env
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    environment: *app-env
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Fetches the job boards at start-up and then every REFRESH_INTERVAL_MINUTES.
+  scheduler:
+    build: { context: ., target: tools }
+    command: npm run scheduler
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+volumes:
+  db-data:
