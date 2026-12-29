@@ -12,7 +12,7 @@ import { searchService, type JobSummary, type SearchResult } from "@/lib/search/
 import { highlight, queryTerms } from "@/lib/text/highlight";
 import { currentVisitor } from "@/lib/visitor";
 
-const SUGGESTIONS = ["software engineer", "data science", "machine learning", "product design", "finance", "marketing"];
+const SUGGESTIONS = ["software engineer", "machine learning", "product", "design", "human resources", "finance"];
 
 const FIELD_LABELS: Record<string, string> = { q: "the search words", posted: "the date posted", skills: "skills", workplace: "workplace" };
 
@@ -55,7 +55,7 @@ export default async function Home({ searchParams }: Props) {
               <p className="mt-5 mb-8 max-w-xl text-lg text-band-muted">
                 {snapshot.isSample
                   ? "Try the search with sample postings while the first refresh runs."
-                  : `${plural(snapshot.total, "open internship")} at ${plural(snapshot.companies, "company", "companies")}, read straight from their own job boards${status.lastRefresh ? ` ${agoLabel(status.lastRefresh)}` : ""}.`}
+                  : `${plural(snapshot.total, "open internship")} in India at ${plural(snapshot.companies, "company", "companies")}, read straight from their own job boards${status.lastRefresh ? ` ${agoLabel(status.lastRefresh)}` : ""}.`}
               </p>
               </div>
               {featured.length > 0 && <Deck sheets={featured.map((job) => ({ id: job.id, content: <FeaturedSheet job={job} /> }))} />}
@@ -175,7 +175,7 @@ function NoResults({ filters, hasJobs, withoutFilters }: { filters: Filters; has
         </>
       }
     >
-      <p>{narrowed ? "The filters may be too narrow together. Try a wider date range or a whole country instead of a city." : "Try fewer or more general words, such as a field (“design”) or a skill (“Python”)."}</p>
+      <p>{narrowed ? "The filters may be too narrow together. Try a wider date range, or a state or “Delhi NCR” instead of one city." : "Try fewer or more general words, such as a field (“design”) or a skill (“Python”)."}</p>
     </Message>
   );
 }

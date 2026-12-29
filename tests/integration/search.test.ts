@@ -53,9 +53,9 @@ describe.each(["bm25", "postgres"] as const)("%s search", (engine) => {
 describe("filters", () => {
   // Every posting contains "intern", so both engines match all of them and only the filters differ.
   const combinations: Partial<Filters>[] = [
-    { location: "India" }, { location: "nyc" }, { location: "united states" }, { workplace: ["remote"] }, { workplace: ["hybrid", "onsite"] },
+    { location: "India" }, { location: "bangalore" }, { location: "delhi ncr" }, { location: "Maharashtra" }, { workplace: ["remote"] }, { workplace: ["hybrid", "onsite"] },
     { skills: ["Python"] }, { skills: ["C++", "Figma"] }, { posted: "7" }, { posted: "30" },
-    { location: "UK", workplace: ["remote"], posted: "90" }, { skills: ["SQL"], workplace: ["onsite"], posted: "30" },
+    { location: "India", workplace: ["remote"], posted: "90" }, { skills: ["SQL"], workplace: ["onsite"], posted: "30" },
   ];
   it.each(combinations)("both engines agree on %j", async (filters) => {
     const all = async (engine: Filters["engine"]) => {
@@ -68,9 +68,10 @@ describe("filters", () => {
     expect(bm25).toEqual(postgres);
     expect(bm25.length).toBeGreaterThan(0);
   });
-  it("does not confuse India with Indianapolis", async () => {
-    const { items } = await search({ location: "India" });
-    expect(items.flatMap((i) => i.locations)).not.toContain("Indianapolis, IN");
+  it("finds the cities of a region", async () => {
+    const places = async (location: string) => [...new Set((await search({ location })).items.flatMap((i) => i.locations))].sort();
+    expect(await places("Delhi NCR")).toEqual(["Delhi, India", "Gurugram, India", "Noida, India"]);
+    expect(await places("Karnataka")).toEqual(["Bengaluru, India"]);
   });
   it("browses newest first without a query", async () => {
     const result = await search({});

@@ -23,7 +23,7 @@ let server: Server;
 let base: string;
 
 const gh = (id: number, title: string, over: object = {}) => ({
-  id, title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${id}`, location: { name: "New York, NY" },
+  id, title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${id}`, location: { name: "Bangalore, Karnataka, India" },
   content: "&lt;p&gt;Use Python and SQL to help our clinics run on time.&lt;/p&gt;", first_published: "2026-12-01T10:00:00Z", updated_at: "2026-12-02T10:00:00Z",
   departments: [], metadata: [], ...over,
 });
@@ -58,7 +58,7 @@ beforeEach(async () => {
   await db.$executeRaw`TRUNCATE "Job", "EtlRun", "SearchState" CASCADE`;
   boards = {
     acme: [gh(1, "Software Engineering Intern"), gh(2, "Internal Audit Manager"), gh(3, "Data Intern")],
-    globex: [lv("a", "Product Design Intern", "Paris, France"), lv("b", "Product Design Intern", "London, UK")],
+    globex: [lv("a", "Product Design Intern", "Mumbai, India"), lv("b", "Product Design Intern", "Pune")],
   };
   failures = {};
   requests = [];
@@ -72,9 +72,19 @@ describe("runEtl", () => {
     const summary = await run();
     expect(summary).toMatchObject({ status: "SUCCESS", fetched: 5, kept: 4, duplicates: 1, created: 3, updated: 0, closed: 0 });
     const design = await db.job.findFirstOrThrow({ where: { company: "Globex" } });
-    expect(design).toMatchObject({ locations: ["Paris, France", "London, United Kingdom"], workplace: "REMOTE", skills: ["Figma"] });
-    expect(design.alternates).toEqual([{ location: "London, United Kingdom", url: "https://jobs.lever.co/globex/b" }]);
+    expect(design).toMatchObject({ locations: ["Mumbai, India", "Pune, India"], workplace: "REMOTE", skills: ["Figma"] });
+    expect(design.alternates).toEqual([{ location: "Pune, India", url: "https://jobs.lever.co/globex/b" }]);
     expect(await db.etlSourceRun.count({ where: { runId: summary.runId } })).toBe(2);
+  });
+
+  it("leaves out internships that are not in India", async () => {
+    boards.acme = [
+      gh(1, "Software Engineering Intern", { location: { name: "New York, NY; Hyderabad" } }), gh(2, "Data Intern", { location: { name: "Indianapolis, IN" } }),
+      gh(3, "Finance Intern", { location: { name: "Remote" } }), gh(4, "Legal Intern", { location: { name: "Remote - India" } }),
+    ];
+    expect(await run([GREENHOUSE])).toMatchObject({ fetched: 4, kept: 2, created: 2 });
+    const jobs = await db.job.findMany({ orderBy: { externalId: "asc" } });
+    expect(jobs.map((job) => job.locations)).toEqual([["Hyderabad, India"], ["Remote, India"]]);
   });
 
   it("changes nothing on a second identical run", async () => {

@@ -69,7 +69,7 @@ function extract(source: Source, logger: Logger, http: RunOptions["http"], onAtt
     : fetchGreenhouse(source.board, { ...options, baseUrl: http?.greenhouseUrl });
 }
 
-/** Transform: validate, keep internships only, clean up and merge duplicates. Does no I/O. */
+/** Transform: validate, keep internships in India only, clean up and merge duplicates. Does no I/O. */
 export function transform(source: Source, items: unknown[], logger: Logger) {
   const parse = source.provider === "LEVER" ? parseLeverJob : parseGreenhouseJob;
   const kept: NormalisedPosting[] = [];
@@ -78,7 +78,9 @@ export function transform(source: Source, items: unknown[], logger: Logger) {
     try {
       const raw = parse(item);
       const verdict = classify(raw);
-      if (verdict.isInternship) kept.push(normalise(raw, source.company, verdict));
+      if (!verdict.isInternship) continue;
+      const posting = normalise(raw, source.company, verdict);
+      if (posting.locations.length > 0) kept.push(posting);
     } catch (error) {
       // One malformed posting must not lose the rest of the board.
       invalid++;

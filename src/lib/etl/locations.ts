@@ -32,11 +32,66 @@ const CITIES: Record<string, string> = {
   munich: "Munich, Germany", münchen: "Munich, Germany", amsterdam: "Amsterdam, Netherlands", barcelona: "Barcelona, Spain",
   madrid: "Madrid, Spain", bucharest: "Bucharest, Romania", stockholm: "Stockholm, Sweden", zurich: "Zurich, Switzerland",
   toronto: "Toronto, Canada", vancouver: "Vancouver, Canada", montreal: "Montreal, Canada", singapore: "Singapore",
-  bengaluru: "Bengaluru, India", bangalore: "Bengaluru, India", mumbai: "Mumbai, India", hyderabad: "Hyderabad, India",
-  delhi: "Delhi, India", "new delhi": "Delhi, India", gurgaon: "Gurugram, India", gurugram: "Gurugram, India",
   tokyo: "Tokyo, Japan", sydney: "Sydney, Australia", melbourne: "Melbourne, Australia", "hong kong": "Hong Kong",
   shanghai: "Shanghai, China", "tel aviv": "Tel Aviv, Israel", "mexico city": "Mexico City, Mexico",
 };
+
+/** The only country this site covers. */
+export const COUNTRY = "India";
+
+/** Indian cities with the older names and spellings that job boards still use. */
+const INDIA_CITIES: Record<string, string> = Object.fromEntries(
+  ("Bengaluru:bangalore,bengaluru urban,bangalore urban,blr Hyderabad:secunderabad,hyd Mumbai:bombay,navi_mumbai,thane Delhi:new_delhi,delhi_ncr,ncr " +
+    "Gurugram:gurgaon Noida:greater_noida Pune:poona Chennai:madras Kolkata:calcutta Ahmedabad: Jaipur: Kochi:cochin,ernakulam " +
+    "Coimbatore: Indore: Thiruvananthapuram:trivandrum Chandigarh: Mohali: Vadodara:baroda Mysuru:mysore Visakhapatnam:vizag " +
+    "Nagpur: Goa:panaji,panjim Lucknow: Bhubaneswar: Surat: Faridabad: Ghaziabad: Gandhinagar:gift_city Mangaluru:mangalore " +
+    "Bhopal: Nashik: Vijayawada: Madurai: Patna: Dehradun: Guwahati: Ludhiana: Rajkot: Kozhikode:calicut Hubballi:hubli Manipal: Hosur:")
+    .replace("bengaluru urban", "bengaluru_urban").replace("bangalore urban", "bangalore_urban")
+    .split(" ")
+    .flatMap((entry) => {
+      const [city, others] = entry.split(":") as [string, string];
+      return [city.toLowerCase(), ...others.split(",").filter(Boolean)].map((name) => [name.replaceAll("_", " "), city]);
+    }),
+);
+const INDIA_STATES = new Set(
+  ("andhra pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|madhya pradesh|maharashtra|odisha|" +
+    "punjab|rajasthan|tamil nadu|telangana|uttar pradesh|uttarakhand|west bengal|ka|mh|tn|ts|tg|hr|up|dl|gj|kl|wb").split("|"),
+);
+/** Lets a search for a state or for "Delhi NCR" find the cities in it. */
+const REGIONS: Record<string, string> = Object.fromEntries(
+  ("Karnataka:Bengaluru,Mysuru,Mangaluru,Hubballi,Manipal Telangana:Hyderabad Maharashtra:Mumbai,Pune,Nagpur,Nashik Delhi_NCR:Delhi " +
+    "Haryana_Delhi_NCR:Gurugram,Faridabad Uttar_Pradesh_Delhi_NCR:Noida,Ghaziabad Uttar_Pradesh:Lucknow Tamil_Nadu:Chennai,Coimbatore,Madurai,Hosur " +
+    "West_Bengal:Kolkata Gujarat:Ahmedabad,Vadodara,Surat,Gandhinagar,Rajkot Rajasthan:Jaipur Kerala:Kochi,Thiruvananthapuram,Kozhikode " +
+    "Madhya_Pradesh:Indore,Bhopal Punjab_Chandigarh:Chandigarh,Mohali Punjab:Ludhiana Andhra_Pradesh:Visakhapatnam,Vijayawada Odisha:Bhubaneswar " +
+    "Bihar:Patna Uttarakhand:Dehradun Assam:Guwahati")
+    .split(" ")
+    .flatMap((entry) => {
+      const [region, cities] = entry.split(":") as [string, string];
+      return cities.split(",").map((city) => [city, region.replaceAll("_", " ")]);
+    }),
+);
+const IS_INDIA = /^(?:india|ind|in|bharat|pan[- ]india)$/i;
+const INDIA_CITY = new RegExp(`\\b(?:${Object.keys(INDIA_CITIES).sort((a, b) => b.length - a.length).join("|")})\\b`, "i");
+
+/** "Bangalore, Karnataka", "IN-Bengaluru" and "Bengaluru Office, India" are all "Bengaluru, India". Undefined when the place is elsewhere. */
+function indianPlace(parts: string[]): string | undefined {
+  const keys = parts.map((part) => part.toLowerCase().replaceAll(".", ""));
+  const last = keys.at(-1)!;
+  const city = INDIA_CITY.exec(keys[0]!)?.[0];
+  // "IN" alone also means Indiana, so it only counts next to a known Indian city.
+  const saysIndia = keys.some((key) => key !== "in" && IS_INDIA.test(key)) || keys.some((key) => /\bindia\b/.test(key));
+  const nothingElse = keys.slice(1).every((key) => IS_INDIA.test(key) || INDIA_STATES.has(key) || INDIA_CITY.test(key));
+  if (city && (saysIndia || nothingElse)) return `${INDIA_CITIES[city]}, ${COUNTRY}`;
+  if (!saysIndia) return keys.length === 1 && last.length > 2 && INDIA_STATES.has(last) ? COUNTRY : undefined;
+  const first = parts[0]!;
+  return /\bindia\b|^ind$/i.test(first) || INDIA_STATES.has(keys[0]!) ? COUNTRY : `${first}, ${COUNTRY}`;
+}
+
+/** Keeps the Indian places of a posting. An empty list means that the posting is not for India. */
+export const inIndia = (locations: string[]) => locations.filter((location) => location === COUNTRY || location.endsWith(`, ${COUNTRY}`));
+
+/** The whole site is about India, so repeating the country in every row only adds noise. */
+export const withoutCountry = (location: string) => location.replace(`, ${COUNTRY}`, "");
 
 const lookup = (table: Record<string, string>, key: string) => (Object.hasOwn(table, key) ? table[key] : undefined);
 /** Things companies write in the location field that are not places. */
@@ -48,11 +103,12 @@ const REMOTE = /\bremote\b|\bwork from home\b|\banywhere\b/i;
 /** Splits "SF, NYC", "Dublin/London" and "Paris; Berlin", but keeps "Austin, TX, USA" whole. */
 function splitPlaces(raw: string): string[] {
   return raw
+    .replace(/\(([^)]*\bindia\b[^)]*)\)/gi, ", $1")
     .replace(/\([^)]*\)/g, " ")
     .split(/\s*(?:[;|•·/\n]|\s+or\s+|\s+&\s+)\s*/i)
     .flatMap((piece) => {
       const parts = piece.split(",").map(clean).filter(Boolean);
-      const isPlace = (p: string) => lookup(CITIES, p.toLowerCase()) !== undefined || REMOTE.test(p);
+      const isPlace = (p: string) => lookup(CITIES, p.toLowerCase()) !== undefined || lookup(INDIA_CITIES, p.toLowerCase()) !== undefined || REMOTE.test(p);
       // "New York, New York" is a city and its state, not two cities.
       const repeated = parts.length === 2 && parts[0]!.toLowerCase() === parts[1]!.toLowerCase();
       return parts.length > 1 && !repeated && parts.every(isPlace) ? parts : [parts.join(", ")];
@@ -63,10 +119,15 @@ function splitPlaces(raw: string): string[] {
 /** "Austin, TX, USA" and "Austin, Texas" both become "Austin, TX". Unknown places are kept as written. */
 export function canonicalPlace(raw: string): string {
   // "China - Shanghai" and "California - Pleasanton" put the larger place first.
-  const reversed = /^([\p{L} .]+?) [-–] ([\p{L} .]+)$/u.exec(raw.trim());
-  const ordered = reversed ? `${reversed[2]}, ${reversed[1]}` : raw.replace(/\b([A-Z]{2}) (United States|USA?)$/, "$1, $2");
+  let text = raw.trim().replace(/^(?:IN|IND)\s?[-–]\s?(?=\p{L}{3})/u, "India - ");
+  // "Bangalore - DD" ends with the company's own code for an office.
+  if (INDIA_CITY.test(text)) text = text.replace(/ [-–] ([A-Z]{1,3})$/, (whole, code: string) => (Object.hasOwn(STATES, code) && code !== "IN" ? whole : ""));
+  const reversed = /^([\p{L} .]+?) [-–] ([\p{L} .]+)$/u.exec(text);
+  const ordered = reversed ? `${reversed[2]}, ${reversed[1]}` : text.replace(/\b([A-Z]{2}) (United States|USA?)$/, "$1, $2");
   const parts = ordered.split(",").map(clean).filter((part) => part && !NOT_A_PLACE.test(part));
   if (parts.length === 0) return "";
+  const indian = indianPlace(parts);
+  if (indian) return indian;
   if (parts.length === 1) {
     const only = parts[0]!;
     return lookup(CITIES, only.toLowerCase()) ?? lookup(COUNTRY_ALIASES, only.toLowerCase()) ?? only;
@@ -104,19 +165,22 @@ const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/
 
 /**
  * Words used by the location filter, padded with spaces so that whole words can be matched:
- * " india " must not match " indianapolis ". State names and "United States" are added for US cities.
+ * " goa " must not match " goalpara ". The state is added, so "Karnataka" finds Bengaluru.
  */
 export function locationText(locations: string[]): string {
   const words = locations.map((location) => {
-    const code = location.split(", ").at(-1)!;
-    return plainWords(Object.hasOwn(STATES, code) ? `${location} ${STATES[code]} ${US}` : location);
+    const city = withoutCountry(location).replace(/^Remote, /, "");
+    return plainWords(`${location} ${lookup(REGIONS, city) ?? ""}`);
   });
   return ` ${words.join(" | ")} `;
 }
 
-/** Applies the same nicknames to what a visitor types, so "NYC" and "new york" find the same jobs. */
+/** Applies the same nicknames to what a visitor types, so "Bangalore" and "bengaluru" find the same jobs. */
 export function locationNeedle(input: string): string {
-  return ` ${plainWords(canonicalPlace(input))} `;
+  const typed = plainWords(input);
+  if (/^(?:delhi )?ncr$/.test(typed)) return " delhi ncr ";
+  if (INDIA_STATES.has(typed)) return ` ${typed} `;
+  return ` ${plainWords(withoutCountry(canonicalPlace(input)))} `;
 }
 
 export function resolveWorkplace(fromSource: WorkplaceName, remote: boolean, hybrid: boolean): WorkplaceName {

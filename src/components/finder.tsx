@@ -62,8 +62,8 @@ export function SearchBar({ locations }: { locations: string[] }) {
       <div aria-hidden className="mx-4 h-px bg-line md:mx-0 md:h-8 md:w-px" />
       <div className={box}>
         <MapPin aria-hidden className="size-5 shrink-0 text-muted" />
-        <label htmlFor={`${id}-l`} className="sr-only">City or country</label>
-        <input id={`${id}-l`} name="location" type="search" list={`${id}-places`} defaultValue={filters.location} maxLength={80} placeholder="City or country" autoComplete="off" className={input} />
+        <label htmlFor={`${id}-l`} className="sr-only">City or state</label>
+        <input id={`${id}-l`} name="location" type="search" list={`${id}-places`} defaultValue={filters.location} maxLength={80} placeholder="City or state" autoComplete="off" className={input} />
         <datalist id={`${id}-places`}>{locations.map((l) => <option key={l} value={l} />)}</datalist>
       </div>
       <button type="submit" aria-disabled={pending} className="min-h-13 rounded-lg bg-primary px-7 font-semibold text-on-primary transition-[background-color,scale] hover:bg-primary-hover active:scale-[0.98]">

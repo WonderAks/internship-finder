@@ -43,13 +43,13 @@ const ROLES: Role[] = [
 /** Every company is made up. ".example" domains can never belong to anybody. */
 const COMPANIES = ["Juniper & Vale", "Northlight Labs", "Tern Mobility", "Openfold Health", "Brindle Games", "Saltmarsh Energy", "Paperkite", "Quarry Street Bank", "Lumen Orchard", "Halfmoon Robotics"];
 const PLACES: { locations: string[]; workplace: WorkplaceName }[] = [
-  { locations: ["London, United Kingdom"], workplace: "HYBRID" }, { locations: ["New York, NY"], workplace: "ONSITE" },
-  { locations: ["Remote, United States"], workplace: "REMOTE" }, { locations: ["Berlin, Germany"], workplace: "HYBRID" },
-  { locations: ["Bengaluru, India"], workplace: "ONSITE" }, { locations: ["San Francisco, CA", "Seattle, WA"], workplace: "HYBRID" },
-  { locations: ["Remote, United Kingdom"], workplace: "REMOTE" }, { locations: ["Toronto, Canada"], workplace: "ONSITE" },
-  { locations: ["Dublin, Ireland"], workplace: "HYBRID" }, { locations: ["Indianapolis, IN"], workplace: "ONSITE" },
+  { locations: ["Bengaluru, India"], workplace: "HYBRID" }, { locations: ["Mumbai, India"], workplace: "ONSITE" },
+  { locations: ["Remote, India"], workplace: "REMOTE" }, { locations: ["Hyderabad, India"], workplace: "HYBRID" },
+  { locations: ["Pune, India"], workplace: "ONSITE" }, { locations: ["Gurugram, India", "Noida, India"], workplace: "HYBRID" },
+  { locations: ["Remote, India"], workplace: "REMOTE" }, { locations: ["Chennai, India"], workplace: "ONSITE" },
+  { locations: ["Delhi, India"], workplace: "HYBRID" }, { locations: ["Kolkata, India"], workplace: "ONSITE" },
 ];
-const SEASONS = ["Summer 2027", "Autumn 2027"];
+const SEASONS = ["Summer 2027", "Winter 2027"];
 
 export type Sample = { raw: RawPosting; company: string; family: Family };
 

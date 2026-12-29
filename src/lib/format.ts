@@ -1,3 +1,5 @@
+import { withoutCountry } from "./etl/locations";
+
 const DAY = 86_400_000;
 const month = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -28,10 +30,10 @@ export function agoLabel(date: Date, now = Date.now()): string {
 
 export const WORKPLACE_LABELS: Record<string, string> = { REMOTE: "Remote", HYBRID: "Hybrid", ONSITE: "On-site" };
 
-/** "Berlin, Germany, Paris, France and 3 more" is hard to read, so places are separated by a dot. */
+/** "Bengaluru · Pune · 3 more" */
 export function placesLabel(locations: string[], max = 2): string {
   if (locations.length === 0) return "Location not given";
-  const shown = locations.slice(0, max).join(" · ");
+  const shown = locations.slice(0, max).map(withoutCountry).join(" · ");
   return locations.length > max ? `${shown} · ${locations.length - max} more` : shown;
 }
 

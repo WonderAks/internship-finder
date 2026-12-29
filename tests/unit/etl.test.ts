@@ -4,7 +4,7 @@ import { blockingKey, contentHash, dedupe, jaccard, shingles } from "@/lib/etl/d
 import { parseGreenhouseJob } from "@/lib/etl/greenhouse";
 import { backoffDelay, fetchJson, HttpError, parseRetryAfter } from "@/lib/etl/http";
 import { fetchLever, parseLeverJob } from "@/lib/etl/lever";
-import { canonicalPlace, locationNeedle, locationText, normaliseLocations } from "@/lib/etl/locations";
+import { canonicalPlace, locationNeedle, locationText, normaliseLocations, inIndia } from "@/lib/etl/locations";
 import { normalise } from "@/lib/etl/normalise";
 import { extractSkills } from "@/lib/etl/skills";
 import { parseSources } from "@/lib/etl/sources";
@@ -55,14 +55,30 @@ describe("locations", () => {
     [["London, United Kingdom", "London, UK"], ["London, United Kingdom"]],
   ])("splits %j", (raw, expected) => expect(normaliseLocations(raw).locations).toEqual(expected));
 
-  it("matches whole words only, including nicknames, states and countries", () => {
+  it.each([
+    ["Bangalore, Karnataka, India", "Bengaluru, India"], ["Bangalore, IN", "Bengaluru, India"], ["Indianapolis, IN", "Indianapolis, IN"],
+    ["IN-Hyderabad", "Hyderabad, India"], ["India - Pune", "Pune, India"], ["Gurgaon, Haryana", "Gurugram, India"], ["New Delhi", "Delhi, India"],
+    ["Mumbai Office, India", "Mumbai, India"], ["Navi Mumbai", "Mumbai, India"], ["Chennai", "Chennai, India"], ["Ujjain, India", "Ujjain, India"],
+    ["Maharashtra, India", "India"], ["India", "India"], ["Delhi, NY", "Delhi, NY"], ["Goa, India", "Goa, India"],
+    ["Bangalore - DD", "Bengaluru, India"], ["Bengaluru, Onsite", "Bengaluru, India"], ["IN - Bangalore, India", "Bengaluru, India"],
+  ])("reads the Indian place %s as %s", (raw, expected) => expect(canonicalPlace(raw)).toBe(expected));
+
+  it("keeps only places in India", () => {
+    const kept = (...raw: string[]) => inIndia(normaliseLocations(raw).locations);
+    expect(kept("London, UK; Bengaluru", "Remote - India")).toEqual(["Bengaluru, India", "Remote, India"]);
+    expect(kept("Remote (India)", "Bengaluru (India)", "Pune (Hybrid)")).toEqual(["Remote, India", "Bengaluru, India", "Pune, India"]);
+    expect(kept("Remote", "Indianapolis, IN", "Indiana, USA", "New Delhi, NY, USA")).toEqual([]);
+  });
+
+  it("matches whole words only, including nicknames, states and regions", () => {
     const has = (locations: string[], query: string) => locationText(locations).includes(locationNeedle(query));
-    expect(has(["Indianapolis, IN"], "India")).toBe(false);
     expect(has(["Bengaluru, India"], "india")).toBe(true);
-    expect(has(["New York, NY"], "nyc")).toBe(true);
-    expect(has(["Palo Alto, CA"], "California")).toBe(true);
-    expect(has(["Palo Alto, CA"], "USA")).toBe(true);
-    expect(has(["Toronto, Canada"], "USA")).toBe(false);
+    expect(has(["Bengaluru, India"], "Bangalore")).toBe(true);
+    expect(has(["Remote, Bengaluru, India"], "karnataka")).toBe(true);
+    expect(has(["Bengaluru, India"], "beng")).toBe(false);
+    expect(has(["Gurugram, India"], "Delhi NCR")).toBe(true);
+    expect(has(["Pune, India"], "NCR")).toBe(false);
+    expect(has(["Hyderabad, India"], "Maharashtra")).toBe(false);
   });
 });
 
@@ -116,18 +132,18 @@ describe("dedupe", () => {
   const posting = (externalId: string, over: { title?: string; description?: string; city?: string; day?: number } = {}) =>
     normalise(
       { ...parseLeverJob(lever({ id: externalId, text: over.title ?? "Data Intern", hostedUrl: `https://x.test/${externalId}` })),
-        description: over.description ?? text, locations: [over.city ?? "Paris, France"], postedAt: new Date(Date.UTC(2026, 11, over.day ?? 1)) },
+        description: over.description ?? text, locations: [over.city ?? "Mumbai, India"], postedAt: new Date(Date.UTC(2026, 11, over.day ?? 1)) },
       "Acme", { isInternship: true, score: 6, reasons: [] });
 
   it("merges one role posted for several cities, whatever the order", () => {
-    const list = [posting("2", { city: "London, UK", day: 5 }), posting("1"), posting("3", { city: "NYC" })];
+    const list = [posting("2", { city: "Pune, India", day: 5 }), posting("1"), posting("3", { city: "Bangalore" })];
     const forwards = dedupe(list, locationText);
     expect(dedupe([...list].reverse(), locationText)).toEqual(forwards);
     expect(forwards.duplicates).toBe(2);
     expect(forwards.unique).toHaveLength(1);
     expect(forwards.unique[0]).toMatchObject({
-      externalId: "1", locations: ["Paris, France", "London, United Kingdom", "New York, NY"], postedAt: new Date("2026-12-05T00:00:00Z"),
-      alternates: [{ location: "London, United Kingdom", url: "https://x.test/2" }, { location: "New York, NY", url: "https://x.test/3" }],
+      externalId: "1", locations: ["Mumbai, India", "Pune, India", "Bengaluru, India"], postedAt: new Date("2026-12-05T00:00:00Z"),
+      alternates: [{ location: "Pune, India", url: "https://x.test/2" }, { location: "Bengaluru, India", url: "https://x.test/3" }],
     });
   });
   it("keeps different titles and different descriptions apart", () => {

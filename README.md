@@ -1,6 +1,6 @@
 # Internship Finder
 
-Search open internships collected straight from company job boards. A scheduled pipeline reads public Greenhouse and Lever boards, keeps only the internships, removes duplicates and makes them searchable with a hand-written BM25 index.
+Search open internships in India, collected straight from company job boards. A scheduled pipeline reads public Greenhouse and Lever boards, keeps only the internships in India, removes duplicates and makes them searchable with a hand-written BM25 index.
 
 ![Home page with the search bar and the newest internships](docs/screenshots/home.png)
 
@@ -9,6 +9,7 @@ Search open internships collected straight from company job boards. A scheduled 
 ## Features
 
 - **Search** with a custom inverted index and BM25F ranking, typo correction and highlighted matches. Switch to PostgreSQL full-text search on the page to compare.
+- **India only.** Postings elsewhere are left out, "Bangalore" and "Bengaluru" are the same city, and a search for "Karnataka" or "Delhi NCR" finds the cities in it.
 - **Filters** for location, workplace, skills and date posted. Every search has its own link.
 - **Saved internships** without an account.
 - **ETL pipeline** with retries, validation, deduplication, upserts, JSON logs and a status page for every board.
@@ -52,7 +53,7 @@ npm run db:seed
 npm run dev
 ```
 
-Load real internships with `npm run etl`, or only some boards with `npm run etl -- stripe palantir`.
+Load real internships with `npm run etl`, or only some boards with `npm run etl -- cloudsek paytm`.
 
 | Command | What it does |
 | --- | --- |
@@ -67,11 +68,13 @@ Load real internships with `npm run etl`, or only some boards with `npm run etl 
 
 **Job boards** are listed in [config/sources.json](config/sources.json). Add one with its provider, its board name from the address (`boards.greenhouse.io/<board>` or `jobs.lever.co/<board>`) and the company name. Set `"enabled": false` to pause it.
 
+The list holds 56 boards of companies that hire in India. On 29 December 2026 they had 49 open internships there. That is a small part of the market: many Indian companies use other systems, which this project does not read.
+
 **Environment variables** are described in [.env.example](.env.example). Only `DATABASE_URL` is required.
 
 ## API
 
-`GET /api/jobs?q=python&location=berlin&workplace=remote,hybrid&skills=SQL&posted=30&sort=newest&engine=postgres&page=1`
+`GET /api/jobs?q=python&location=bengaluru&workplace=remote,hybrid&skills=SQL&posted=30&sort=newest&engine=postgres&page=1`
 
 All parameters are optional. Invalid values return status 400 with the reason. `GET /api/health` reports the number of open internships.
 

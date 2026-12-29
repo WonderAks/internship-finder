@@ -7,11 +7,11 @@ import "./globals.css";
 const display = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-bricolage", display: "swap" });
 const sans = Public_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-public-sans", display: "swap" });
 
-const description = "Search open internships collected straight from company job boards. Filter by location, remote, skills and date, then apply at the source.";
+const description = "Search open internships in India, collected straight from company job boards. Filter by location, remote, skills and date, then apply at the source.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  title: { default: "Internship Finder", template: "%s | Internship Finder" },
+  title: { default: "Internship Finder India", template: "%s | Internship Finder" },
   description,
   openGraph: { title: "Internship Finder", description, type: "website" },
 };

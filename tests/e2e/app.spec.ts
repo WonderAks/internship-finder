@@ -90,10 +90,10 @@ test("combines filters, keeps them in the address and removes them again", async
 
 test("filters by location with nicknames", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("City or country").fill("nyc");
+  await page.getByLabel("City or state").fill("bangalore");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/location=nyc/);
-  await expect(rows(page).first()).toContainText("New York, NY");
+  await expect(page).toHaveURL(/location=bangalore/);
+  await expect(rows(page).first()).toContainText("Bengaluru");
 });
 
 test("pages forwards and back", async ({ page }) => {

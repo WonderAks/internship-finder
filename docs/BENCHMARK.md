@@ -18,15 +18,15 @@ Top 20 plus the total count, in milliseconds. 8 queries, from very rare to match
 
 | Postings | Searches per engine | BM25 p50 | BM25 p95 | PostgreSQL p50 | PostgreSQL p95 | PostgreSQL p50, server only |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 160 | 0.088 | 0.212 | 22.09 | 48.75 | 20.80 |
-| 5,000 | 80 | 0.109 | 0.158 | 101.85 | 214.14 | 99.35 |
-| 20,000 | 80 | 0.304 | 0.885 | 376.83 | 844.67 | 412.75 |
+| 1,000 | 168 | 0.070 | 0.186 | 20.71 | 44.86 | 19.91 |
+| 5,000 | 80 | 0.124 | 0.392 | 92.17 | 206.36 | 92.06 |
+| 20,000 | 80 | 0.351 | 1.643 | 374.19 | 808.57 | 379.13 |
 
 | Postings | Distinct terms | Build the BM25 index | Load and index in PostgreSQL |
 | ---: | ---: | ---: | ---: |
-| 1,000 | 12,802 | 493 ms | 385 ms |
-| 5,000 | 19,819 | 1615 ms | 1855 ms |
-| 20,000 | 20,286 | 3009 ms | 6885 ms |
+| 1,000 | 12,802 | 330 ms | 416 ms |
+| 5,000 | 19,819 | 1544 ms | 1917 ms |
+| 20,000 | 20,286 | 6652 ms | 7425 ms |
 
 ## How to read this
 

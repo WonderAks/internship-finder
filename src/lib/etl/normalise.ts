@@ -1,14 +1,15 @@
 import type { Classification } from "./classifier";
-import { locationText, normaliseLocations, resolveWorkplace } from "./locations";
+import { inIndia, locationText, normaliseLocations, resolveWorkplace } from "./locations";
 import { extractSkills } from "./skills";
 import type { NormalisedPosting, RawPosting } from "./types";
 
 const MAX_DESCRIPTION = 20_000;
 
-
+/** Only the Indian places of a posting are kept, so `locations` is empty for a job elsewhere. */
 export function normalise(raw: RawPosting, company: string, verdict: Classification): NormalisedPosting {
   const title = raw.title.replace(/\s+/g, " ").trim().slice(0, 300);
-  const { locations, mentionsRemote, mentionsHybrid } = normaliseLocations(raw.locations);
+  const { locations: everywhere, mentionsRemote, mentionsHybrid } = normaliseLocations(raw.locations);
+  const locations = inIndia(everywhere);
   return {
     externalId: raw.externalId,
     company,

@@ -8,7 +8,7 @@ import { CompanyMark, JobList, Shared } from "@/components/job-row";
 import { primaryButton } from "@/components/message";
 import { SaveButton } from "@/components/save-button";
 import { toQueryString } from "@/lib/filters";
-import { excerpt, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
+import { excerpt, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
 import { getJob, getSavedIds } from "@/lib/jobs";
 import { searchService } from "@/lib/search/service";
 import { currentVisitor } from "@/lib/visitor";
@@ -43,7 +43,7 @@ export default async function JobPage({ params }: Props) {
           <div className="min-w-0">
             <p className="text-lg font-medium text-muted">{job.company}</p>
             <h1 className="font-display text-3xl leading-tight font-bold tracking-tight break-words sm:text-4xl"><Shared part="title" id={job.id}><span className="inline-block">{job.title}</span></Shared></h1>
-            <p className="mt-3">{job.locations.join(" · ") || "Location not given"}</p>
+            <p className="mt-3">{placesLabel(job.locations, 25)}</p>
           </div>
         </header>
 
@@ -88,7 +88,7 @@ export default async function JobPage({ params }: Props) {
               <h2 className="mb-1 font-display text-xl font-semibold">Same role in other places</h2>
               <ul className="divide-y divide-line">
                 {job.alternates.map((a) => (
-                  <li key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-4 font-medium text-primary underline-offset-4 hover:underline">{a.location}<ArrowUpRight aria-hidden className="size-4 shrink-0" /></a></li>
+                  <li key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-4 font-medium text-primary underline-offset-4 hover:underline">{placesLabel([a.location])}<ArrowUpRight aria-hidden className="size-4 shrink-0" /></a></li>
                 ))}
               </ul>
             </section>

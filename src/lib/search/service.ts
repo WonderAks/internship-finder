@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { db as defaultDb } from "../db";
-import { locationNeedle } from "../etl/locations";
+import { locationNeedle, withoutCountry } from "../etl/locations";
 import { DEFAULT_FILTERS, PAGE_SIZE, type Filters } from "../filters";
 import { logger } from "../logger";
 import { LruCache } from "../lru-cache";
@@ -130,7 +130,7 @@ export class SearchService {
         ),
         facets: {
           skills: countBy(jobs.flatMap((j) => j.skills)),
-          locations: countBy(jobs.flatMap((j) => j.locations)),
+          locations: countBy(jobs.flatMap((j) => j.locations.map(withoutCountry))),
           workplaces: Object.fromEntries(countBy(jobs.map((j) => j.workplace.toLowerCase())).map((w) => [w.name, w.count])),
         },
       };

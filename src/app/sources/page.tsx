@@ -21,10 +21,10 @@ export default async function SourcesPage() {
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Where the internships come from</h1>
       <div className="mt-3 mb-8 max-w-prose space-y-3 text-muted">
         <p>
-          Companies publish their openings through Greenhouse and Lever. We read those public job boards on a schedule, keep only the internships and link you to the original posting.
+          Companies publish their openings through Greenhouse and Lever. We read those public job boards on a schedule, keep only the internships in India and link you to the original posting.
         </p>
         {lastRefresh && (
-          <p>Last refresh {agoLabel(lastRefresh)}: {plural(fetched, "posting")} read from {plural(sources.length, "board")}, {plural(kept, "internship")} found.</p>
+          <p>Last refresh {agoLabel(lastRefresh)}: {plural(fetched, "posting")} read from {plural(sources.length, "board")}, {plural(kept, "internship")} found in India.</p>
         )}
       </div>
       {sources.length === 0 ? (

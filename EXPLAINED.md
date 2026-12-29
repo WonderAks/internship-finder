@@ -9,7 +9,7 @@ flowchart LR
   GH[Greenhouse API] --> E
   LV[Lever API] --> E
   subgraph ETL["ETL: scheduler container, npm run etl or cron endpoint"]
-    E[Extract<br>timeouts, retries, paging] --> T[Transform<br>validate, classify, normalise, deduplicate]
+    E[Extract<br>timeouts, retries, paging] --> T[Transform<br>validate, classify, keep India, deduplicate]
     T --> L[Load<br>upsert changes, close missing]
   end
   L --> PG[(PostgreSQL<br>jobs, tsvector, run history)]
@@ -27,7 +27,7 @@ PostgreSQL is the only source of truth. The BM25 index is a copy that can be thr
 | Part | Where |
 | --- | --- |
 | Job board clients | [src/lib/etl/greenhouse.ts](src/lib/etl/greenhouse.ts), [src/lib/etl/lever.ts](src/lib/etl/lever.ts) |
-| Pipeline | [src/lib/etl/pipeline.ts:184](src/lib/etl/pipeline.ts#L184) |
+| Pipeline | [src/lib/etl/pipeline.ts:186](src/lib/etl/pipeline.ts#L186) |
 | Search service | [src/lib/search/service.ts:88](src/lib/search/service.ts#L88) |
 | Database schema | [prisma/schema.prisma](prisma/schema.prisma) |
 | Search page | [src/app/(search)/page.tsx](src/app/%28search%29/page.tsx) |
@@ -36,7 +36,7 @@ PostgreSQL is the only source of truth. The BM25 index is a copy that can be thr
 ### What happens during a refresh
 
 1. A PostgreSQL advisory lock makes sure that only one refresh runs ([src/lib/etl/pipeline.ts:51](src/lib/etl/pipeline.ts#L51)).
-2. Four boards are processed at a time. Each one is fetched, transformed and loaded in its own transaction, so one broken board cannot affect another ([src/lib/etl/pipeline.ts:132](src/lib/etl/pipeline.ts#L132)).
+2. Four boards are processed at a time. Each one is fetched, transformed and loaded in its own transaction, so one broken board cannot affect another ([src/lib/etl/pipeline.ts:134](src/lib/etl/pipeline.ts#L134)).
 3. Every board leaves a row with its status, attempts, counts and error. The Sources page shows these rows.
 4. If anything changed, the search version goes up by one.
 
@@ -61,7 +61,17 @@ Each rule adds or subtracts points, and 5 points or more means internship.
 - Description text can tip a close call but never decides alone, because graduate jobs and career events mention internships too.
 - Word boundaries keep out "Internal", "International" and "Internist".
 
-The rules were adjusted after reading the results for 13,792 live postings. For example, "20 years of experience" in a company introduction used to reject real internships, so a clear title now outranks it.
+The rules were adjusted after reading the results for 13,792 live postings from many countries. For example, "20 years of experience" in a company introduction used to reject real internships, so a clear title now outranks it.
+
+### Keeping only India
+
+Code: [src/lib/etl/locations.ts:77](src/lib/etl/locations.ts#L77) and [src/lib/etl/pipeline.ts:73](src/lib/etl/pipeline.ts#L73).
+
+Companies write places in many ways: "Bangalore, Karnataka", "IN-Hyderabad", "Bangalore - DD" or "Remote (India)". Each place is reduced to one form, such as "Bengaluru, India", and a posting is kept if at least one of its places is in India. Only those places are shown.
+
+- "IN" is India's code but also Indiana's, so it counts only next to a known Indian city.
+- A plain "Remote" without a country is left out, because most of those jobs are limited to another country.
+- Every city also carries its state or region for the filter, so "Karnataka" finds Bengaluru and "Delhi NCR" finds Gurugram and Noida ([src/lib/etl/locations.ts:170](src/lib/etl/locations.ts#L170)).
 
 ### Deduplication
 
@@ -181,10 +191,13 @@ For a few hundred postings both are fast enough. In most products I would start 
 | Plain text descriptions | No risk from foreign HTML | Loses some formatting |
 | Show an extract and link to the source | Respects the company's posting | One more click for the full text |
 | Do not close postings after an empty or unreadable answer | A provider's mistake cannot empty the site | A closed job may stay visible for up to 14 days |
-| Fetch whole boards | One request for most boards | Downloads many jobs that are not internships |
+| Fetch whole boards | One request for most boards | About 7,500 postings are read to find 49 internships in India |
+| Two providers | Public, documented APIs that need no key | Misses the many Indian companies that use other systems |
 
 ## Known limits
 
+- The site is small: 49 open internships in India on 29 December 2026. More boards or another provider would help most.
+- One source, Weekday, is a recruiter that posts for other companies, so its rows name Weekday and not the employer.
 - Greenhouse has no workplace field, so most of its postings do not say remote, hybrid or on-site. The filter shows how many are unknown.
 - Some companies reuse one posting for years. The publish date is then old although the job is open, so the page says "Listed since".
 - Skills come from a fixed list of about 60 names.
@@ -194,16 +207,16 @@ For a few hundred postings both are fast enough. In most products I would start 
 ## 20 interview questions
 
 **1. Walk me through the architecture.**
-A scheduled ETL reads public job boards, keeps internships and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:184](src/lib/etl/pipeline.ts#L184) and [src/lib/search/service.ts:97](src/lib/search/service.ts#L97).
+A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:186](src/lib/etl/pipeline.ts#L186) and [src/lib/search/service.ts:97](src/lib/search/service.ts#L97).
 
 **2. How do you make the pipeline idempotent?**
-A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:80](tests/integration/pipeline.test.ts#L80).
+A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:90](tests/integration/pipeline.test.ts#L90).
 
 **3. What if a job board is down?**
-Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:165](src/lib/etl/pipeline.ts#L165).
+Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:167](src/lib/etl/pipeline.ts#L167).
 
 **4. What if a board suddenly returns an empty list?**
-Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:146](src/lib/etl/pipeline.ts#L146).
+Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:148](src/lib/etl/pipeline.ts#L148).
 
 **5. Why use jitter in the backoff?**
 Without it, all clients that failed together retry together and overload the server again. Random waits spread them out: [src/lib/etl/http.ts:40](src/lib/etl/http.ts#L40).
@@ -215,7 +228,7 @@ With `pg_try_advisory_lock` on a dedicated connection. If the process dies, the 
 The vocabulary is small, mistakes must be explainable, and I had no labelled data. The labelled cases I have now would be the start of a test set for a model: [src/lib/etl/classifier.ts:14](src/lib/etl/classifier.ts#L14).
 
 **8. How do you know the classifier works?**
-More than 50 labelled cases, mostly real titles including traps such as "Internal Audit Intern" and "Internal Audit Manager". I also read the borderline decisions on all live postings. I have not measured recall on a large independent sample, so I would not quote an accuracy figure.
+More than 50 labelled cases, mostly real titles including traps such as "Internal Audit Intern" and "Internal Audit Manager". I also read the borderline decisions on live postings, and the full list of internships it kept for India. I have not measured recall on a large independent sample, so I would not quote an accuracy figure.
 
 **9. Explain BM25 in simple words.**
 A document ranks high if it contains the rare words of the query, several times but with less and less benefit, and is not just matching because it is long: [src/lib/search/inverted-index.ts:50](src/lib/search/inverted-index.ts#L50).
@@ -245,10 +258,10 @@ HTML is stripped before it is stored, and React escapes the text when it is show
 The browser gets a random id in an HttpOnly, SameSite cookie. The database stores only its SHA-256 hash, so a leaked table cannot be used to read anybody's list: [src/lib/visitor.ts:14](src/lib/visitor.ts#L14).
 
 **18. Filters exist twice, in memory and in SQL. Is that not risky?**
-It is, so an integration test runs 11 filter combinations through both engines and expects identical results. Whole-word matching avoids "India" finding "Indianapolis" in both: [tests/integration/search.test.ts:60](tests/integration/search.test.ts#L60).
+It is, so an integration test runs 12 filter combinations through both engines and expects identical results. Whole-word matching stops "Goa" from finding "Goalpara" in both: [tests/integration/search.test.ts:60](tests/integration/search.test.ts#L60).
 
 **19. What did testing on real data teach you?**
 Lever's documentation says `on-site` but the API answers `onsite`. Greenhouse's HTML is encoded twice. Company boilerplate rejected real internships. In my benchmark I first timed only half of PostgreSQL's work for one query, which I noticed because the two PostgreSQL columns did not fit together.
 
 **20. What would you improve next?**
-Email alerts for saved searches, a larger independently labelled test set, more providers behind the same interface, rate limiting, and an estimate of the workplace type from the description.
+More providers behind the same interface, because coverage of India is the weakest point. Then email alerts for saved searches, a larger independently labelled test set, rate limiting, and an estimate of the workplace type from the description.
