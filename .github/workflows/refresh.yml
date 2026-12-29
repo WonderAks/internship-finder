@@ -1,0 +1,44 @@
+name: Refresh internships
+
+# Reads the job boards and writes to the hosted database. GitHub runs schedules a little late when it is busy,
+# and turns them off in public repositories after 60 days without activity.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new run waits for the current one. A lock in the database also keeps two refreshes from overlapping.
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+    steps:
+      - name: Check that a database is configured
+        id: config
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing to refresh. Add the DATABASE_URL repository secret first (see Deployment in the README)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        if: steps.config.outputs.ready
+      - run: npm run etl
+        if: steps.config.outputs.ready
