@@ -178,14 +178,19 @@ async function processSource(source: Source, runId: string, options: RunOptions,
   return { status, counts };
 }
 
-/** Closes postings from boards that were removed from the config or have been failing for two weeks. */
+/**
+ * Closes postings from boards that were removed from the config or have been failing for two weeks.
+ * The history of removed boards goes too, so the Sources page only shows boards that are really read.
+ */
 async function closeOrphans(db: PrismaClient, sources: Source[]): Promise<number> {
+  const removed = { NOT: { OR: sources.map(({ provider, board }) => ({ provider, board })) } };
+  await db.etlSourceRun.deleteMany({ where: removed });
   const { count } = await db.job.updateMany({
     where: {
       isSample: false,
       closedAt: null,
       OR: [
-        { NOT: { OR: sources.map(({ provider, board }) => ({ provider, board })) } },
+        removed,
         { lastSeenAt: { lt: new Date(Date.now() - STALE_AFTER_DAYS * 86_400_000) } },
       ],
     },

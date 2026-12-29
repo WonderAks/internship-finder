@@ -13,7 +13,7 @@ const STATUS: Record<string, { label: string; color: string }> = {
 
 export default async function SourcesPage() {
   const { lastRefresh, sources } = await getRefreshStatus();
-  const kept = sources.reduce((n, s) => n + s.kept, 0);
+  const kept = sources.reduce((n, s) => n + s.kept - s.duplicates, 0);
   const fetched = sources.reduce((n, s) => n + s.fetched, 0);
   return (
     <div className="mx-auto max-w-4xl px-4 pt-10 sm:px-6">
@@ -47,7 +47,7 @@ export default async function SourcesPage() {
                   <td className="px-4 py-3">{PROVIDER_LABELS[s.provider]}</td>
                   <td className={`px-4 py-3 font-medium whitespace-nowrap ${STATUS[s.status]?.color}`}>{STATUS[s.status]?.label}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.fetched.toLocaleString("en")}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{s.kept}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{s.kept - s.duplicates}</td>
                   <td className="py-3 pr-5 pl-4 text-right whitespace-nowrap text-muted">{agoLabel(s.finishedAt)}</td>
                 </tr>
               ))}

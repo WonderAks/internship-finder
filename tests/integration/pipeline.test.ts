@@ -154,6 +154,7 @@ describe("runEtl", () => {
     await run();
     expect(await run([GREENHOUSE, LEVER], { only: new Set(["acme"]) })).toMatchObject({ closed: 0 });
     expect(await run([GREENHOUSE])).toMatchObject({ closed: 1 });
+    expect(await db.etlSourceRun.findMany({ distinct: ["board"], select: { board: true } })).toEqual([{ board: "acme" }]);
   });
 
   it("refuses to run twice at the same time", async () => {

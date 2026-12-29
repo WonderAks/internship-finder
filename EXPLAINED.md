@@ -30,7 +30,7 @@ PostgreSQL is the only source of truth. The BM25 index is a copy that can be thr
 | Part | Where |
 | --- | --- |
 | Job board clients | [src/lib/etl/greenhouse.ts](src/lib/etl/greenhouse.ts), [src/lib/etl/lever.ts](src/lib/etl/lever.ts) |
-| Pipeline | [src/lib/etl/pipeline.ts:201](src/lib/etl/pipeline.ts#L201) |
+| Pipeline | [src/lib/etl/pipeline.ts:206](src/lib/etl/pipeline.ts#L206) |
 | Search service | [src/lib/search/service.ts:91](src/lib/search/service.ts#L91) |
 | Database schema | [prisma/schema.prisma](prisma/schema.prisma) |
 | Search page | [src/app/(search)/page.tsx](src/app/%28search%29/page.tsx) |
@@ -221,13 +221,13 @@ For a few hundred postings both are fast enough. In most products I would start 
 ## 20 interview questions
 
 **1. Walk me through the architecture.**
-A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:201](src/lib/etl/pipeline.ts#L201) and [src/lib/search/service.ts:100](src/lib/search/service.ts#L100).
+A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:206](src/lib/etl/pipeline.ts#L206) and [src/lib/search/service.ts:100](src/lib/search/service.ts#L100).
 
 **2. How do you make the pipeline idempotent?**
 A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:112](tests/integration/pipeline.test.ts#L112).
 
 **3. What if a job board is down?**
-Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:182](src/lib/etl/pipeline.ts#L182).
+Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:185](src/lib/etl/pipeline.ts#L185).
 
 **4. What if a board suddenly returns an empty list?**
 Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:163](src/lib/etl/pipeline.ts#L163).
