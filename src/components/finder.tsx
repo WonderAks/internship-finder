@@ -1,6 +1,8 @@
 "use client";
 
 import { MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useRouter } from "next/navigation";
 import { createContext, use, useId, useMemo, useRef, useState, useTransition } from "react";
 import { DEFAULT_FILTERS, POSTED_OPTIONS, toQueryString, WORKPLACE_OPTIONS, type Filters } from "@/lib/filters";
@@ -139,7 +141,7 @@ function FilterFields({ facets }: { facets: Facets }) {
 
 export function FilterRail({ facets }: { facets: Facets }) {
   return (
-    <aside aria-label="Filters" className="hidden w-60 shrink-0 lg:block">
+    <aside aria-label="Filters">
       <FilterFields facets={facets} />
     </aside>
   );
@@ -192,14 +194,16 @@ export function ActiveFilters() {
   if (chips.length === 0) return null;
   return (
     <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+      <AnimatePresence initial={false} mode="popLayout">
       {chips.map(({ label, remove }) => (
-        <li key={label}>
+        <m.li key={label} layout="position" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12 } }}>
           <button type="button" onClick={() => update(remove)} aria-label={`Remove filter: ${label}`} className="flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-sheet py-1 pr-2.5 pl-3.5 text-sm font-medium transition-colors hover:bg-sunken">
             {label}<X aria-hidden className="size-3.5" />
           </button>
-        </li>
+        </m.li>
       ))}
-      <li><ClearFilters className="min-h-9 px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline">Clear filters</ClearFilters></li>
+      </AnimatePresence>
+      <m.li layout="position"><ClearFilters className="min-h-9 px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline">Clear filters</ClearFilters></m.li>
     </ul>
   );
 }
@@ -239,7 +243,7 @@ export function ResultControls() {
 export function ResultsFrame({ children }: { children: React.ReactNode }) {
   const { pending } = useFinder();
   return (
-    <section aria-label="Results" aria-busy={pending} className="relative min-w-0 flex-1">
+    <section aria-label="Results" aria-busy={pending} className="relative">
       {pending && <div aria-hidden className="busy-bar absolute inset-x-0 -top-3 h-1 rounded-full bg-sunken" />}
       <div className={`transition-opacity duration-150 ${pending ? "opacity-50" : ""}`}>{children}</div>
     </section>

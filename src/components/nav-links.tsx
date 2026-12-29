@@ -1,6 +1,7 @@
 "use client";
 
 import { Bookmark, Database } from "lucide-react";
+import * as m from "motion/react-m";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -18,10 +19,11 @@ export function NavLinks() {
           key={href}
           href={href}
           aria-current={pathname === href ? "page" : undefined}
-          className="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-band-muted transition-colors hover:text-band-ink aria-[current=page]:text-band-ink aria-[current=page]:underline aria-[current=page]:decoration-marker aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+          className="relative flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-band-muted transition-colors hover:text-band-ink aria-[current=page]:text-band-ink"
         >
           <Icon aria-hidden className="size-4" />
           {label}
+          {pathname === href && <m.span aria-hidden layoutId="current-page" className="absolute inset-x-3 bottom-1.5 h-0.5 rounded-full bg-marker" />}
         </Link>
       ))}
     </nav>

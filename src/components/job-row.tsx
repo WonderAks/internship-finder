@@ -1,12 +1,19 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { isNew, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
 import type { JobSummary } from "@/lib/search/service";
 import { highlight } from "@/lib/text/highlight";
+import { AnimatedRows } from "./motion";
 import { SaveButton } from "./save-button";
 
 export function Highlighted({ text, terms }: { text: string; terms: ReadonlySet<string> }) {
   return highlight(text, terms).map((s, i) => (s.hit ? <mark key={i}>{s.text}</mark> : s.text));
+}
+
+/** Moves a part of a posting between its row and its own page. Only that pair is animated, never a change of filters. */
+export function Shared({ part, id, children }: { part: "mark" | "title"; id: string; children: React.ReactNode }) {
+  return <ViewTransition name={`${part}-${id}`} default="none" share="move">{children}</ViewTransition>;
 }
 
 export function CompanyMark({ company, large = false }: { company: string; large?: boolean }) {
@@ -18,14 +25,14 @@ export function CompanyMark({ company, large = false }: { company: string; large
   );
 }
 
-type Props = { job: JobSummary; terms?: ReadonlySet<string>; saved: boolean; refreshOnChange?: boolean; level?: 2 | 3 };
+type RowProps = { job: JobSummary; terms?: ReadonlySet<string>; saved: boolean; refreshOnChange?: boolean; level?: 2 | 3 };
 const NO_TERMS: ReadonlySet<string> = new Set();
 
-export function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: Props) {
+function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: RowProps) {
   const Heading = `h${level}` as const;
   return (
-    <li className="group relative flex gap-4 border-b border-line px-4 py-5 transition-colors last:border-b-0 hover:bg-sunken/50 sm:px-5">
-      <div className="hidden sm:block"><CompanyMark company={job.company} /></div>
+    <>
+      <div className="hidden sm:block"><Shared part="mark" id={job.id}><CompanyMark company={job.company} /></Shared></div>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted">
           <Highlighted text={job.company} terms={terms} />
@@ -36,7 +43,7 @@ export function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 
         <Heading className="mt-0.5 font-display text-lg leading-snug font-semibold break-words sm:text-xl">
           {/* The link covers the whole row; the save button sits above it. */}
           <Link href={`/jobs/${job.id}`} className="decoration-2 underline-offset-4 group-hover:underline after:absolute after:inset-0">
-            <Highlighted text={job.title} terms={terms} />
+            <Shared part="title" id={job.id}><span className="inline-block"><Highlighted text={job.title} terms={terms} /></span></Shared>
           </Link>
         </Heading>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -53,13 +60,19 @@ export function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 
         )}
       </div>
       <div className="-mt-1 -mr-2"><SaveButton key={`${job.id}${saved}`} jobId={job.id} title={job.title} initiallySaved={saved} refreshOnChange={refreshOnChange} /></div>
-    </li>
+    </>
   );
 }
 
-export const JobList = ({ children }: { children: React.ReactNode }) => (
-  <ul className="overflow-clip rounded-xl border border-line bg-sheet">{children}</ul>
-);
+export function JobList({ jobs, saved, ...row }: { jobs: JobSummary[]; saved: ReadonlySet<string> } & Omit<RowProps, "job" | "saved">) {
+  return (
+    <AnimatedRows
+      className="relative overflow-clip rounded-xl border border-line bg-sheet"
+      rowClassName="group relative flex w-full gap-4 border-b border-line bg-sheet px-4 py-5 transition-colors last:border-b-0 hover:bg-hover sm:px-5"
+      items={jobs.map((job) => ({ id: job.id, content: <JobRow job={job} saved={saved.has(job.id)} {...row} /> }))}
+    />
+  );
+}
 
 export function JobListSkeleton({ rows = 5 }: { rows?: number }) {
   return (

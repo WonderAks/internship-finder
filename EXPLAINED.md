@@ -142,6 +142,24 @@ Highlighting compares stems, so searching "engineer" marks "Engineering". The ex
 
 The version is part of the cache key, so old entries are simply never read again.
 
+## Motion in the interface
+
+Code: [src/components/motion.tsx](src/components/motion.tsx) and [src/app/globals.css](src/app/globals.css). Three tools are used, each where it fits best:
+
+| Tool | Used for | Why |
+| --- | --- | --- |
+| CSS | The headline, the highlighter strokes, the filter sheet | Runs before any script has loaded, so nothing is missing on a slow connection |
+| [Motion](https://motion.dev) | Rows that change place, the pile of postings, filter chips, the save button | Animates layout changes and elements that are being removed |
+| React `ViewTransition` | A posting's logo and title on the way to its own page | Connects two different pages, which Motion cannot do across a route change |
+
+- **Layout changes** use the FLIP idea: measure the old and new place, jump to the new one, then animate the difference as a transform. The browser does not have to lay out the page again for every frame ([src/components/motion.tsx:26](src/components/motion.tsx#L26)).
+- **Removed rows** stay for 0.12 seconds while they fade. They are `inert` for that time, so nobody can click or focus them.
+- **Less motion**: people who chose this in their system settings get no movement. The accessibility tests run in that mode.
+- **Nothing moves by itself.** The pile of postings only turns when its button is pressed.
+- **The price**: the animation code is loaded separately after the page, but it is still more to download.
+
+The headline and the leaning pile are adapted from two components on 21st.dev: [Vertical Cut Reveal](https://21st.dev/@danielpetho/components/vertical-cut-reveal) by Fancy Components and [Tilt](https://21st.dev/@ibelick/components/tilt) by Motion Primitives.
+
 ## BM25 or PostgreSQL?
 
 Full numbers: [docs/BENCHMARK.md](docs/BENCHMARK.md).

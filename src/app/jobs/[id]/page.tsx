@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BackLink } from "@/components/back-link";
-import { CompanyMark, JobList, JobRow } from "@/components/job-row";
+import { CompanyMark, JobList, Shared } from "@/components/job-row";
 import { primaryButton } from "@/components/message";
 import { SaveButton } from "@/components/save-button";
 import { toQueryString } from "@/lib/filters";
@@ -39,10 +39,10 @@ export default async function JobPage({ params }: Props) {
       <BackLink />
       <div className="mt-4 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <header className="flex gap-5 max-sm:flex-col">
-          <CompanyMark company={job.company} large />
+          <Shared part="mark" id={job.id}><CompanyMark company={job.company} large /></Shared>
           <div className="min-w-0">
             <p className="text-lg font-medium text-muted">{job.company}</p>
-            <h1 className="font-display text-3xl leading-tight font-bold tracking-tight break-words sm:text-4xl">{job.title}</h1>
+            <h1 className="font-display text-3xl leading-tight font-bold tracking-tight break-words sm:text-4xl"><Shared part="title" id={job.id}><span className="inline-block">{job.title}</span></Shared></h1>
             <p className="mt-3">{job.locations.join(" · ") || "Location not given"}</p>
           </div>
         </header>
@@ -103,7 +103,7 @@ export default async function JobPage({ params }: Props) {
       {similar.length > 0 && (
         <section className="mt-14">
           <h2 className="mb-4 font-display text-2xl font-semibold">Similar internships</h2>
-          <JobList>{similar.map((s) => <JobRow key={s.id} job={s} saved={saved.has(s.id)} />)}</JobList>
+          <JobList jobs={similar} saved={saved} />
         </section>
       )}
     </div>

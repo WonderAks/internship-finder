@@ -14,6 +14,7 @@ Search open internships collected straight from company job boards. A scheduled 
 - **ETL pipeline** with retries, validation, deduplication, upserts, JSON logs and a status page for every board.
 - **Classifier** that tells "Internal Audit Intern" from "Internal Audit Manager" and explains each decision.
 - **Scheduled refresh** in Docker, or through a protected endpoint for hosted schedulers.
+- **Motion** that shows what changed: rows slide to their new place and a posting's title moves into its own page. It respects the system setting for reduced motion.
 - **Sample data**, clearly labelled, until the first refresh has finished.
 
 | Search | Posting |
@@ -24,7 +25,7 @@ Search open internships collected straight from company job boards. A scheduled 
 
 ## Tech stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 17, Prisma 7, Zod, Docker Compose, Vitest, Playwright with axe, GitHub Actions.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion, PostgreSQL 17, Prisma 7, Zod, Docker Compose, Vitest, Playwright with axe, GitHub Actions.
 
 [EXPLAINED.md](EXPLAINED.md) covers the architecture, algorithms and trade-offs. [docs/BENCHMARK.md](docs/BENCHMARK.md) compares the two search engines.
 

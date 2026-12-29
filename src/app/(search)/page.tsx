@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { ActiveFilters, ClearFilters, FilterRail, FilterSheet, FinderProvider, ResultControls, ResultsFrame, SearchBar } from "@/components/finder";
-import { Highlighted, JobList, JobRow } from "@/components/job-row";
+import { Highlighted, JobList } from "@/components/job-row";
 import { Message, primaryButton, secondaryButton } from "@/components/message";
+import { Band, Deck, Glide, Rolling } from "@/components/motion";
 import { Pagination } from "@/components/pagination";
 import { DEFAULT_FILTERS, hasActiveFilters, parseFiltersLeniently, toQueryString, type Filters } from "@/lib/filters";
 import { agoLabel, placesLabel, plural } from "@/lib/format";
@@ -35,18 +37,20 @@ export default async function Home({ searchParams }: Props) {
   const terms = queryTerms(result.effectiveQuery);
   // Tells apart "the filters removed everything" and "no posting has this word".
   const withoutFilters = result.total === 0 && filters.q ? (await service.search({ ...DEFAULT_FILTERS, q: filters.q })).total : 0;
-  const featured = active ? undefined : pickFeatured(result.items);
+  const featured = active ? [] : pickFeatured(result.items);
+  const stage = active ? "results" : "welcome";
 
   return (
     <FinderProvider filters={filters}>
-      <div className="on-band bg-band text-band-ink">
+      <div className="on-band relative isolate overflow-x-clip text-band-ink">
+        <Band when={stage} />
         <div className={`mx-auto max-w-6xl px-4 sm:px-6 ${active ? "pt-3 pb-8" : "pt-10 pb-12 sm:pt-16 sm:pb-16"}`}>
           {active ? <h1 className="sr-only">Internship search</h1> : (
             <>
               <div className="flex items-center justify-between gap-12">
               <div>
               <h1 className="max-w-3xl font-display text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">
-                Find the internship worth <span className="stroke">underlining</span>
+                <RisingWords text="Find the internship worth" /> <span className="stroke">underlining</span>
               </h1>
               <p className="mt-5 mb-8 max-w-xl text-lg text-band-muted">
                 {snapshot.isSample
@@ -54,11 +58,11 @@ export default async function Home({ searchParams }: Props) {
                   : `${plural(snapshot.total, "open internship")} at ${plural(snapshot.companies, "company", "companies")}, read straight from their own job boards${status.lastRefresh ? ` ${agoLabel(status.lastRefresh)}` : ""}.`}
               </p>
               </div>
-              {featured && <FeaturedSheet job={featured} />}
+              {featured.length > 0 && <Deck sheets={featured.map((job) => ({ id: job.id, content: <FeaturedSheet job={job} /> }))} />}
               </div>
             </>
           )}
-          <SearchBar locations={snapshot.facets.locations.slice(0, 80).map((l) => l.name)} />
+          <Glide when={stage}><SearchBar locations={snapshot.facets.locations.slice(0, 80).map((l) => l.name)} /></Glide>
           {!active && (
             <ul aria-label="Popular searches" className="mt-4 flex flex-wrap gap-x-5 text-[0.9375rem]">
               {SUGGESTIONS.map((q) => (
@@ -70,7 +74,8 @@ export default async function Home({ searchParams }: Props) {
       </div>
 
       <div id="results" className="mx-auto flex max-w-6xl scroll-mt-4 gap-10 px-4 pt-8 sm:px-6">
-        <FilterRail facets={facets} />
+        <Glide when={stage} className="hidden w-60 shrink-0 lg:block"><FilterRail facets={facets} /></Glide>
+        <Glide when={stage} className="min-w-0 flex-1">
         <ResultsFrame>
           {result.isSample && result.total > 0 && (
             <p className="mb-5 rounded-lg bg-warn-soft px-4 py-3 text-warn">
@@ -92,33 +97,47 @@ export default async function Home({ searchParams }: Props) {
           <div className="mb-4 empty:hidden"><ActiveFilters /></div>
           {result.total === 0 ? <NoResults filters={filters} hasJobs={snapshot.total > 0} withoutFilters={withoutFilters} /> : (
             <>
-              <JobList>{result.items.map((job) => <JobRow key={job.id} job={job} terms={terms} saved={saved.has(job.id)} />)}</JobList>
+              <JobList jobs={result.items} terms={terms} saved={saved} />
               <Pagination filters={filters} page={result.page} pageCount={result.pageCount} />
             </>
           )}
         </ResultsFrame>
+        </Glide>
       </div>
     </FinderProvider>
   );
 }
 
-const featuredTerms = (job: JobSummary) => queryTerms(job.skills.join(" "));
+// Skills of several words are left out: "Machine Learning" would also mark a lone "learn".
+const featuredTerms = (job: JobSummary) => queryTerms(job.skills.filter((skill) => !skill.includes(" ")).join(" "));
 
-/** The posting on this page with the most visible skill words, so that the sheet has something to mark. */
-function pickFeatured(jobs: JobSummary[]): JobSummary | undefined {
+/** The postings on this page with the most visible skill words, so that the sheets have something to mark. */
+function pickFeatured(jobs: JobSummary[]): JobSummary[] {
   const marks = (job: JobSummary) => highlight(`${job.title}. ${job.snippet.slice(0, 130)}`, featuredTerms(job)).filter((s) => s.hit).length;
-  return jobs.toSorted((a, b) => marks(b) - marks(a))[0];
+  const best = jobs.toSorted((a, b) => marks(b) - marks(a));
+  // Three companies look more like a choice than three postings of one company.
+  return best.filter((job, i) => best.findIndex((other) => other.company === job.company) === i).slice(0, 3);
+}
+
+/**
+ * Words that rise from behind a line, adapted from "Vertical Cut Reveal" by Fancy Components (https://21st.dev/@danielpetho/components/vertical-cut-reveal).
+ * CSS runs it, so the headline is never missing while scripts load.
+ */
+function RisingWords({ text }: { text: string }) {
+  return text.split(" ").map((word, i) => (
+    <Fragment key={i}>{i > 0 && " "}<span className="rise"><span style={{ animationDelay: `${i * 70}ms` }}>{word}</span></span></Fragment>
+  ));
 }
 
 /** A real posting with its skills marked, the way a student would mark up a printout. */
 function FeaturedSheet({ job }: { job: JobSummary }) {
   const marks = featuredTerms(job);
   return (
-    <Link href={`/jobs/${job.id}`} className="mb-8 hidden w-80 shrink-0 rotate-2 rounded-md bg-sheet p-6 text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0/0.7)] transition-transform duration-200 hover:rotate-0 lg:block">
+    <Link href={`/jobs/${job.id}`} className="flex h-full flex-col rounded-md bg-sheet p-6 text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0/0.7)]">
       <span className="text-sm font-medium text-muted">{job.company}</span>
-      <span className="mt-0.5 line-clamp-3 font-display text-xl leading-snug font-semibold"><Highlighted text={job.title} terms={marks} /></span>
-      <span className="mt-3 line-clamp-4 text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={marks} /></span>
-      <span className="mt-4 block border-t border-line pt-3 text-sm">{placesLabel(job.locations, 1)}</span>
+      <span className="mt-0.5 line-clamp-3 shrink-0 font-display text-xl leading-snug font-semibold"><Highlighted text={job.title} terms={marks} /></span>
+      <span className="mt-3 line-clamp-3 text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={marks} /></span>
+      <span className="mt-auto block border-t border-line pt-3 text-sm">{placesLabel(job.locations, 1)}</span>
     </Link>
   );
 }
@@ -128,7 +147,9 @@ function Summary({ result, filters }: { result: SearchResult; filters: Filters }
   return (
     <div role="status">
       <h2 className="font-display text-xl font-semibold">
-        {plural(result.total, "internship")}{filters.q ? <> for “{filters.q}”</> : result.match === "browse" && !hasActiveFilters(filters) ? ", newest first" : ""}
+        <Rolling value={`${result.total} ${filters.q}`}>
+          {plural(result.total, "internship")}{filters.q ? <> for “{filters.q}”</> : result.match === "browse" && !hasActiveFilters(filters) ? ", newest first" : ""}
+        </Rolling>
       </h2>
       {corrected && <p className="text-sm text-muted">Searched for {corrected}.</p>}
       {result.match === "any" && result.total > 0 && <p className="text-sm text-muted">No posting has every word, so these match some of them.</p>}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { JobList, JobRow } from "@/components/job-row";
+import { JobList } from "@/components/job-row";
 import { Message, primaryButton } from "@/components/message";
 import { plural } from "@/lib/format";
 import { getSavedJobs } from "@/lib/jobs";
@@ -19,7 +19,7 @@ export default async function SavedPage() {
         <Message title="Nothing saved yet" actions={<Link href="/" className={primaryButton}>Find internships</Link>}>
           <p>Use the bookmark next to any internship to keep it here and compare your favourites later.</p>
         </Message>
-      ) : <JobList>{jobs.map((job) => <JobRow key={job.id} job={job} saved refreshOnChange level={2} />)}</JobList>}
+      ) : <JobList jobs={jobs} saved={new Set(jobs.map((job) => job.id))} refreshOnChange level={2} />}
     </div>
   );
 }

@@ -23,6 +23,31 @@ test("shows labelled sample data, newest first", async ({ page }) => {
   await expect(rows(page).first().getByText("Sample", { exact: true })).toBeVisible();
 });
 
+test("turns the pile of postings only when asked", async ({ page }) => {
+  test.skip(isMobile(page), "The pile is only shown on wide screens");
+  await page.goto("/");
+  const next = page.getByRole("button", { name: "Next posting" });
+  const sheet = page.getByRole("banner").locator("xpath=following::div[contains(@class,'deal')]").and(page.locator(":not([inert] *)"));
+  await expect(sheet).toHaveCount(1);
+  const first = (await sheet.textContent())!;
+  await next.click();
+  await expect(sheet).not.toHaveText(first);
+  await next.click();
+  await next.click();
+  await expect(sheet).toHaveText(first);
+});
+
+test("shows everything and can search before the scripts have loaded", async ({ page }) => {
+  await page.route("**/*.js*", (route) => route.abort());
+  await page.goto("/");
+  await expect(rows(page)).toHaveCount(20);
+  const hidden = await rows(page).evaluateAll((all) => all.filter((row) => getComputedStyle(row).opacity !== "1").length);
+  expect(hidden).toBe(0);
+  await page.getByLabel("Role, skill or company").fill("robotics");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(rows(page).first().getByRole("heading")).toContainText("Robotics");
+});
+
 test("searches, highlights matches and switches engine", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Role, skill or company").fill("machine learning");

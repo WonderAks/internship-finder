@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
 import { Header } from "@/components/header";
+import { MotionProvider } from "@/components/motion";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-bricolage", display: "swap" });
@@ -25,8 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only z-50 rounded-md bg-marker px-4 py-2 font-semibold text-on-marker focus:not-sr-only focus:absolute focus:top-3 focus:left-3">
           Skip to content
         </a>
-        <Header />
-        <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
+        <MotionProvider>
+          <Header />
+          <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
+        </MotionProvider>
         <footer className="mt-20 border-t border-line">
           <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted sm:px-6">
             <p className="max-w-prose">
