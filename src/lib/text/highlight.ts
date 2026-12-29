@@ -11,6 +11,13 @@ export function highlight(text: string, terms: ReadonlySet<string>): Segment[] {
   let position = 0;
   for (const token of tokenize(text)) {
     if (!terms.has(token.term)) continue;
+    const last = segments.at(-1);
+    if (last?.hit && !text.slice(position, token.start).trim()) {
+      // Neighbouring matches become one mark, so "machine learning" is highlighted in a single stroke.
+      last.text += text.slice(position, token.end);
+      position = token.end;
+      continue;
+    }
     if (token.start > position) segments.push({ text: text.slice(position, token.start), hit: false });
     segments.push({ text: text.slice(token.start, token.end), hit: true });
     position = token.end;

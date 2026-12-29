@@ -8,5 +8,5 @@ export function Message({ title, children, actions }: { title: string; children:
     </div>
   );
 }
-export const primaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 font-semibold text-on-primary transition-[background-color,scale] hover:bg-primary-hover active:scale-[0.98]";
+export const primaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 leading-snug font-semibold text-on-primary transition-[background-color,scale] hover:bg-primary-hover active:scale-[0.98]";
 export const secondaryButton = "inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-line-strong bg-sheet px-5 font-semibold transition-colors hover:bg-sunken";

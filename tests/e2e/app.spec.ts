@@ -94,6 +94,8 @@ test("saves an internship, lists it and removes it", async ({ page }) => {
   await expect(save).toHaveAttribute("aria-pressed", "true");
   await stored;
   await page.getByRole("link", { name: "Saved" }).click();
+  // The title is also on the results page, so wait for the new page before looking for it.
+  await expect(page).toHaveURL(/\/saved$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: `Save ${title}` }).click();

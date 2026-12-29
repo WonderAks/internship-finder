@@ -7,7 +7,7 @@ import { DEFAULT_FILTERS, hasActiveFilters, parseFiltersLeniently, toQueryString
 import { agoLabel, placesLabel, plural } from "@/lib/format";
 import { getRefreshStatus, getSavedIds } from "@/lib/jobs";
 import { searchService, type JobSummary, type SearchResult } from "@/lib/search/service";
-import { queryTerms } from "@/lib/text/highlight";
+import { highlight, queryTerms } from "@/lib/text/highlight";
 import { currentVisitor } from "@/lib/visitor";
 
 const SUGGESTIONS = ["software engineer", "data science", "machine learning", "product design", "finance", "marketing"];
@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: Props) {
   const terms = queryTerms(result.effectiveQuery);
   // Tells apart "the filters removed everything" and "no posting has this word".
   const withoutFilters = result.total === 0 && filters.q ? (await service.search({ ...DEFAULT_FILTERS, q: filters.q })).total : 0;
-  const featured = active ? undefined : result.items.toSorted((a, b) => b.skills.length - a.skills.length)[0];
+  const featured = active ? undefined : pickFeatured(result.items);
 
   return (
     <FinderProvider filters={filters}>
@@ -102,13 +102,21 @@ export default async function Home({ searchParams }: Props) {
   );
 }
 
+const featuredTerms = (job: JobSummary) => queryTerms(job.skills.join(" "));
+
+/** The posting on this page with the most visible skill words, so that the sheet has something to mark. */
+function pickFeatured(jobs: JobSummary[]): JobSummary | undefined {
+  const marks = (job: JobSummary) => highlight(`${job.title}. ${job.snippet.slice(0, 130)}`, featuredTerms(job)).filter((s) => s.hit).length;
+  return jobs.toSorted((a, b) => marks(b) - marks(a))[0];
+}
+
 /** A real posting with its skills marked, the way a student would mark up a printout. */
 function FeaturedSheet({ job }: { job: JobSummary }) {
-  const marks = queryTerms([...job.skills, job.title.replace(/\b(?:intern(?:ship)?|summer|autumn|20\d\d)\b/gi, "")].join(" "));
+  const marks = featuredTerms(job);
   return (
     <Link href={`/jobs/${job.id}`} className="mb-8 hidden w-80 shrink-0 rotate-2 rounded-md bg-sheet p-6 text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0/0.7)] transition-transform duration-200 hover:rotate-0 lg:block">
       <span className="text-sm font-medium text-muted">{job.company}</span>
-      <span className="mt-0.5 line-clamp-3 font-display text-xl leading-snug font-semibold">{job.title}</span>
+      <span className="mt-0.5 line-clamp-3 font-display text-xl leading-snug font-semibold"><Highlighted text={job.title} terms={marks} /></span>
       <span className="mt-3 line-clamp-4 text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={marks} /></span>
       <span className="mt-4 block border-t border-line pt-3 text-sm">{placesLabel(job.locations, 1)}</span>
     </Link>

@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
-import { isNew, placesLabel, postedLabel, WORKPLACE_LABELS } from "@/lib/format";
+import { isNew, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
 import type { JobSummary } from "@/lib/search/service";
 import { highlight } from "@/lib/text/highlight";
 import { SaveButton } from "./save-button";
@@ -42,7 +42,7 @@ export function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden className="size-4 shrink-0 text-muted" />{placesLabel(job.locations)}</span>
           {WORKPLACE_LABELS[job.workplace] && <span>{WORKPLACE_LABELS[job.workplace]}</span>}
-          <span className="text-muted">Posted <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
+          <span className="text-muted">{postedVerb(job.postedAt)} <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
         </p>
         {job.snippet && <p className="mt-2.5 line-clamp-2 max-w-prose text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={terms} /></p>}
         {job.skills.length > 0 && (

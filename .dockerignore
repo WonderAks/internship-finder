@@ -6,6 +6,8 @@ src/generated
 .env
 .env.*
 tests
+playwright.config.ts
+vitest.config.ts
 docs
 playwright-report
 test-results

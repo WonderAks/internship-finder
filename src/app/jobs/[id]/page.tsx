@@ -8,7 +8,7 @@ import { CompanyMark, JobList, JobRow } from "@/components/job-row";
 import { primaryButton } from "@/components/message";
 import { SaveButton } from "@/components/save-button";
 import { toQueryString } from "@/lib/filters";
-import { excerpt, postedLabel, WORKPLACE_LABELS } from "@/lib/format";
+import { excerpt, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
 import { getJob, getSavedIds } from "@/lib/jobs";
 import { searchService } from "@/lib/search/service";
 import { currentVisitor } from "@/lib/visitor";
@@ -31,7 +31,7 @@ export default async function JobPage({ params }: Props) {
   const body = excerpt(job.description);
   const provider = job.provider === "LEVER" ? "Lever" : "Greenhouse";
   const facts: [string, string | undefined | null][] = [
-    ["Workplace", WORKPLACE_LABELS[job.workplace]], ["Team", job.department], ["Posted", postedLabel(job.postedAt)],
+    ["Workplace", WORKPLACE_LABELS[job.workplace]], ["Team", job.department], [postedVerb(job.postedAt), postedLabel(job.postedAt)],
   ];
 
   return (

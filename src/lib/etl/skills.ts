@@ -40,7 +40,7 @@ const SKILLS: readonly (readonly [name: string, pattern: RegExp])[] = [
   ["Kubernetes", words("kubernetes|k8s")],
   ["Linux", words("linux|unix")],
   ["Git", words("git|github|gitlab")],
-  ["Spark", words("Spark|PySpark|Apache Spark", "")],
+  ["Spark", words("PySpark|Apache Spark|Spark(?=,|/|\\)| SQL| or | and [A-Z])|(?<=, |/|\\(|and |or )Spark", "")],
   ["Kafka", words("kafka")],
   ["Airflow", words("airflow")],
   ["Pandas", words("pandas|numpy")],

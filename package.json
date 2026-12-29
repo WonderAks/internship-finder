@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "description": "Internship search for students, built on public Greenhouse and Lever job boards with a custom BM25 index.",
-  "license": "MIT",
   "engines": {
     "node": ">=22"
   },

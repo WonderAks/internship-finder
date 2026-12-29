@@ -11,6 +11,10 @@ export function postedLabel(date: Date | string, now = Date.now()): string {
   return month.format(new Date(date));
 }
 
+/** Some boards reuse a posting for years. "Listed since" is truer than "posted" for those. */
+export const postedVerb = (date: Date | string, now = Date.now()) =>
+  now - new Date(date).getTime() > 180 * DAY ? "Listed since" : "Posted";
+
 export const isNew = (date: Date | string, now = Date.now()) => now - new Date(date).getTime() < 3 * DAY;
 
 /** For "last checked" times, where minutes and hours matter. */
