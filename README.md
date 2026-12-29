@@ -1,6 +1,6 @@
 # Internship Finder
 
-Search open internships in India, collected straight from company job boards. A scheduled pipeline reads public Greenhouse and Lever boards, keeps only the internships in India, removes duplicates and makes them searchable with a hand-written BM25 index.
+Search open internships in India, collected from company job boards and Himalayas. A scheduled pipeline reads public Greenhouse, Lever and Ashby boards and the Himalayas job API, keeps only the internships in India, removes duplicates and makes them searchable with a hand-written BM25 index.
 
 ![Home page with the search bar and the newest internships](docs/screenshots/home.png)
 
@@ -66,9 +66,18 @@ Load real internships with `npm run etl`, or only some boards with `npm run etl 
 
 ## Configuration
 
-**Job boards** are listed in [config/sources.json](config/sources.json). Add one with its provider, its board name from the address (`boards.greenhouse.io/<board>` or `jobs.lever.co/<board>`) and the company name. Set `"enabled": false` to pause it.
+**Job boards** are listed in [config/sources.json](config/sources.json). Add one with its provider, its board name from the address (`boards.greenhouse.io/<board>`, `jobs.lever.co/<board>` or `jobs.ashbyhq.com/<board>`) and the company name. Set `"enabled": false` to pause it.
 
-The list holds 56 boards of companies that hire in India. On 29 December 2026 they had 49 open internships there. That is a small part of the market: many Indian companies use other systems, which this project does not read.
+On 29 December 2026 the site listed 210 open internships in India at 107 companies:
+
+| Source | Internships | What it covers |
+| --- | ---: | --- |
+| [Himalayas](https://himalayas.app) | 156 | Remote roles at many companies that accept applicants from India |
+| Lever, Greenhouse and Ashby | 54 | 69 boards of companies that hire in India |
+| [Adzuna](https://www.adzuna.in) (optional) | not measured | On-site and remote roles at many employers. Add a free [API key](https://developer.adzuna.com) as `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` |
+| Workable | 0 | Five boards are configured but paused, because Workable refused the requests during testing |
+
+This is still a small part of the market. LinkedIn, Internshala and Naukri have far more, but offer no open API for a project like this.
 
 **Environment variables** are described in [.env.example](.env.example). Only `DATABASE_URL` is required.
 
@@ -76,18 +85,19 @@ The list holds 56 boards of companies that hire in India. On 29 December 2026 th
 
 `GET /api/jobs?q=python&location=bengaluru&workplace=remote,hybrid&skills=SQL&posted=30&sort=newest&engine=postgres&page=1`
 
-All parameters are optional. Invalid values return status 400 with the reason. `GET /api/health` reports the number of open internships.
+All parameters are optional. Postings from Himalayas and Adzuna are not included. Invalid values return status 400 with the reason. `GET /api/health` reports the number of open internships.
 
 ## Deployment
 
 These steps need your own accounts and have not been tried for this repository yet.
 
-**Vercel with a hosted PostgreSQL, such as Neon**
+Docker Compose is for local development. For a public site the app runs on Vercel, the database on Neon or Supabase, and GitHub Actions refreshes the data.
 
-1. Create a PostgreSQL database and copy its *direct* connection string. Migrations and the refresh lock do not work through a transaction pooler.
-2. Import the repository in Vercel and set `DATABASE_URL`, `CRON_SECRET` (a long random value) and `NEXT_PUBLIC_SITE_URL` (the site's `https://` address).
-3. Deploy. The build applies the migrations and loads the sample data. [vercel.json](vercel.json) schedules a refresh every day at 05:00 UTC.
-4. Start the first refresh: `curl -H "Authorization: Bearer <CRON_SECRET>" https://<your-site>/api/cron/refresh`. It takes one to two minutes, so check that your plan allows functions to run for that long.
+1. **Database.** Create a PostgreSQL project on Neon or Supabase and copy its *direct* connection string (on Supabase, the *session* pooler also works). Migrations and the refresh lock do not work through a transaction pooler.
+2. **App.** Import the repository in Vercel and set `DATABASE_URL` and `NEXT_PUBLIC_SITE_URL` (the site's `https://` address). Deploy. The build applies the migrations and loads the sample data.
+3. **Refresh.** On GitHub, open *Settings → Secrets and variables → Actions* and add `DATABASE_URL`, and the two Adzuna values if you have them. Then open *Actions → Refresh internships → Run workflow* for the first refresh. After that [refresh.yml](.github/workflows/refresh.yml) runs every six hours. Without the secret it does nothing.
+
+The refresh takes one to four minutes, which is longer than some hosting plans allow a web request to run. That is why it runs in GitHub Actions. `GET /api/cron/refresh` still exists for other schedulers and is off until `CRON_SECRET` is set.
 
 Give preview deployments their own database, because every build runs the migrations.
 
@@ -97,6 +107,10 @@ Change the database password in `docker-compose.yml`, run `docker compose up -d 
 
 ## Data and terms
 
-The app only reads endpoints that the providers publish for listing jobs: the [Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html) and the [Lever Postings API](https://github.com/lever/postings-api). Neither needs a key for reading. Lever's documentation says that published postings are publicly viewable and may be scraped by third parties. I found no explicit licence for republishing Greenhouse postings, so check the current terms before running a public or commercial site.
+The app only reads endpoints that the providers publish for listing jobs: the [Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html) the [Lever Postings API](https://github.com/lever/postings-api), the [Ashby Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) and the [Himalayas API](https://himalayas.app/docs/remote-jobs-api). None of them needs a key for reading. Lever's documentation says that published postings are publicly viewable and may be scraped by third parties. I found no explicit licence for republishing Greenhouse postings, so check the current terms before running a public or commercial site.
+
+Himalayas and Adzuna allow their jobs on a site like this one if it names them with a link and does not pass the jobs on. Every such row therefore carries a credit, the apply links are unchanged, and `/api/jobs` leaves these postings out. Ashby documents its API for a company's own careers page and says nothing about other sites.
+
+Three other sources were tried and left out: SmartRecruiters' `robots.txt` excludes automated readers, Workday has no documented public API and refused repeated requests, and The Muse blocks scripts.
 
 The app keeps its use modest: one request per Greenhouse board and refresh, the one-second delay that Lever's `robots.txt` asks for, and an extract with a link to the original instead of the full text. Postings belong to the companies that wrote them, and this project is not affiliated with any of them.

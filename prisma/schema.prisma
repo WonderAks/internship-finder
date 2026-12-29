@@ -10,6 +10,10 @@ datasource db {
 enum Provider {
   GREENHOUSE
   LEVER
+  ASHBY
+  WORKABLE
+  HIMALAYAS
+  ADZUNA
   SAMPLE
 }
 

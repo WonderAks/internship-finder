@@ -55,7 +55,7 @@ export default async function Home({ searchParams }: Props) {
               <p className="mt-5 mb-8 max-w-xl text-lg text-band-muted">
                 {snapshot.isSample
                   ? "Try the search with sample postings while the first refresh runs."
-                  : `${plural(snapshot.total, "open internship")} in India at ${plural(snapshot.companies, "company", "companies")}, read straight from their own job boards${status.lastRefresh ? ` ${agoLabel(status.lastRefresh)}` : ""}.`}
+                  : `${plural(snapshot.total, "open internship")} in India at ${plural(snapshot.companies, "company", "companies")}, collected from company job boards and Himalayas${status.lastRefresh ? ` ${agoLabel(status.lastRefresh)}` : ""}.`}
               </p>
               </div>
               {featured.length > 0 && <Deck sheets={featured.map((job) => ({ id: job.id, content: <FeaturedSheet job={job} /> }))} />}

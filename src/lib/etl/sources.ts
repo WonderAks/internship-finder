@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { Source } from "./types";
+import { adzunaKey } from "./adzuna";
+import type { ProviderName, Source } from "./types";
 
 const sourceSchema = z.object({
-  provider: z.enum(["greenhouse", "lever"]),
+  provider: z.enum(["greenhouse", "lever", "ashby", "workable", "himalayas", "adzuna"]),
   // The board goes into a URL path, so only the characters that real board names use are allowed.
   board: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/, "use letters, numbers, - and _ only"),
   company: z.string().trim().min(1).max(120),
@@ -21,8 +22,9 @@ export function parseSources(input: unknown): Source[] {
     seen.add(key);
   }
   return sources
-    .filter((s) => s.enabled)
-    .map(({ provider, board, company }) => ({ provider: provider === "lever" ? "LEVER" : "GREENHOUSE", board, company }));
+    // Adzuna is optional: without a key it is left out instead of failing on every refresh.
+    .filter((s) => s.enabled && (s.provider !== "adzuna" || adzunaKey() !== null))
+    .map(({ provider, board, company }) => ({ provider: provider.toUpperCase() as ProviderName, board, company }));
 }
 
 export async function loadSources(): Promise<Source[]> {

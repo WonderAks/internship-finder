@@ -1,12 +1,14 @@
 import type { Logger } from "../logger";
 
+/** Keys that travel in the address must not end up in logs, in the database or on the Sources page. */
+export const withoutKeys = (url: string) => url.replace(/([?&](?:app_id|app_key|api_key|token)=)[^&]*/gi, "$1hidden");
+
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly url: string,
-    readonly retryAfterMs: number | null = null,
-  ) {
-    super(`HTTP ${status} from ${url}`);
+  readonly url: string;
+
+  constructor(readonly status: number, url: string, readonly retryAfterMs: number | null = null) {
+    super(`HTTP ${status} from ${withoutKeys(url)}`);
+    this.url = withoutKeys(url);
     this.name = "HttpError";
   }
 }
@@ -15,6 +17,8 @@ export type FetchOptions = {
   logger: Logger;
   maxAttempts?: number;
   timeoutMs?: number;
+  /** Time (as from Date.now) after which no new request is started. Keeps one slow board from delaying the rest. */
+  deadline?: number;
   baseDelayMs?: number;
   /** Called once per attempt, so that a run can report how many it needed. */
   onAttempt?: () => void;
@@ -50,6 +54,7 @@ export async function fetchJson(url: string, options: FetchOptions): Promise<unk
   const { fetchImpl = fetch, sleep: wait = sleep, random = Math.random } = options;
 
   for (let attempt = 1; ; attempt++) {
+    if (options.deadline && Date.now() > options.deadline) throw new Error(`Stopped: the board took too long to answer (${withoutKeys(url)})`);
     onAttempt?.();
     try {
       const response = await fetchImpl(url, {
@@ -65,9 +70,10 @@ export async function fetchJson(url: string, options: FetchOptions): Promise<unk
     } catch (error) {
       const retryAfter = error instanceof HttpError ? error.retryAfterMs : null;
       const tooLong = retryAfter !== null && retryAfter > MAX_DELAY_MS;
-      if (attempt >= maxAttempts || !isRetryable(error) || tooLong) throw error;
+      const late = options.deadline !== undefined && Date.now() > options.deadline;
+      if (late || attempt >= maxAttempts || !isRetryable(error) || tooLong) throw error;
       const delayMs = Math.max(retryAfter ?? 0, backoffDelay(attempt, baseDelayMs, random));
-      logger.warn("request failed, retrying", { url, attempt, delayMs, reason: String(error) });
+      logger.warn("request failed, retrying", { url: withoutKeys(url), attempt, delayMs, reason: String(error) });
       await wait(delayMs);
     }
   }

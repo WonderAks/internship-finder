@@ -1,11 +1,10 @@
 import { Message } from "@/components/message";
-import { agoLabel, plural } from "@/lib/format";
+import { agoLabel, plural, PROVIDER_LABELS } from "@/lib/format";
 import { getRefreshStatus } from "@/lib/jobs";
 
 export const metadata = { title: "Sources" };
 export const dynamic = "force-dynamic";
 
-const PROVIDERS: Record<string, string> = { GREENHOUSE: "Greenhouse", LEVER: "Lever" };
 const STATUS: Record<string, { label: string; color: string }> = {
   SUCCESS: { label: "Up to date", color: "text-good" },
   PARTIAL: { label: "Partly read", color: "text-warn" },
@@ -21,7 +20,10 @@ export default async function SourcesPage() {
       <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Where the internships come from</h1>
       <div className="mt-3 mb-8 max-w-prose space-y-3 text-muted">
         <p>
-          Companies publish their openings through Greenhouse and Lever. We read those public job boards on a schedule, keep only the internships in India and link you to the original posting.
+          Companies publish their openings through services such as Greenhouse, Lever, Ashby and Workable. We read those public job boards on a schedule, keep only the internships in India and link you to the original posting.
+        </p>
+        <p>
+          Remote internships from many more companies are sourced from <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">Himalayas</a>. A role that we also find on the company’s own board is shown once.
         </p>
         {lastRefresh && (
           <p>Last refresh {agoLabel(lastRefresh)}: {plural(fetched, "posting")} read from {plural(sources.length, "board")}, {plural(kept, "internship")} found in India.</p>
@@ -42,7 +44,7 @@ export default async function SourcesPage() {
               {sources.toSorted((a, b) => a.company.localeCompare(b.company)).map((s) => (
                 <tr key={s.id} className="border-b border-line last:border-b-0">
                   <th scope="row" className="py-3 pr-4 pl-5 font-semibold whitespace-nowrap">{s.company}</th>
-                  <td className="px-4 py-3">{PROVIDERS[s.provider]}</td>
+                  <td className="px-4 py-3">{PROVIDER_LABELS[s.provider]}</td>
                   <td className={`px-4 py-3 font-medium whitespace-nowrap ${STATUS[s.status]?.color}`}>{STATUS[s.status]?.label}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.fetched.toLocaleString("en")}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{s.kept}</td>

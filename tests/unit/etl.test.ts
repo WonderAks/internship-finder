@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { classify } from "@/lib/etl/classifier";
-import { blockingKey, contentHash, dedupe, jaccard, shingles } from "@/lib/etl/dedupe";
+import { blockingKey, contentHash, dedupe, jaccard, roleKey, shingles } from "@/lib/etl/dedupe";
 import { parseGreenhouseJob } from "@/lib/etl/greenhouse";
 import { backoffDelay, fetchJson, HttpError, parseRetryAfter } from "@/lib/etl/http";
+import { fetchAdzuna, parseAdzunaJob } from "@/lib/etl/adzuna";
+import { fetchAshby, parseAshbyJob } from "@/lib/etl/ashby";
+import { fetchHimalayas, parseHimalayasJob } from "@/lib/etl/himalayas";
 import { fetchLever, parseLeverJob } from "@/lib/etl/lever";
+import { transform } from "@/lib/etl/pipeline";
+import { parseWorkableJob } from "@/lib/etl/workable";
 import { canonicalPlace, locationNeedle, locationText, normaliseLocations, inIndia } from "@/lib/etl/locations";
 import { normalise } from "@/lib/etl/normalise";
 import { extractSkills } from "@/lib/etl/skills";
@@ -127,6 +132,70 @@ describe("source parsers", () => {
   });
 });
 
+describe("more source parsers", () => {
+  const himalayas = (over: object = {}) => ({
+    guid: "https://himalayas.app/companies/acme/jobs/data-intern", title: "Data Intern", companyName: "Acme",
+    applicationLink: "https://himalayas.app/companies/acme/jobs/data-intern?utm_source=api", pubDate: 1798362577, expiryDate: 1803546577,
+    description: "<p>Use <b>Python</b></p>", employmentType: "Intern", parentCategories: ["Data Science"], locationRestrictions: ["India"], ...over,
+  });
+  it("maps Ashby and adds the country to a bare city", () => {
+    const place = (location: string) => ({ location, address: { postalAddress: { addressCountry: "India" } } });
+    expect(parseAshbyJob({
+      id: "a", title: "Intern", ...place("Bengaluru"), secondaryLocations: [place("Pune, India")], employmentType: "FullTime", workplaceType: "OnSite",
+      publishedAt: "2026-12-21T10:58:29.159+00:00", jobUrl: "https://jobs.ashbyhq.com/acme/a", descriptionPlain: "Hello",
+    })).toMatchObject({ locations: ["Bengaluru, India", "Pune, India"], commitment: "Full Time", workplace: "ONSITE" });
+  });
+  it("leaves out Ashby postings that the company did not list", async () => {
+    const fetchImpl = async () => Response.json({ jobs: [{ id: "a", isListed: true }, { id: "b", isListed: false }] });
+    expect(await fetchAshby("acme", { logger: quiet, fetchImpl })).toEqual([{ id: "a", isListed: true }]);
+  });
+  it("maps Workable", () => {
+    const job = { shortcode: "A1", title: "Intern", url: "https://apply.workable.com/j/A1", published_on: "2026-12-01", description: "<p>Hi</p>", telecommuting: true, city: "Pune", state: "Maharashtra", country: "India" };
+    expect(parseWorkableJob(job)).toMatchObject({ locations: ["Pune, Maharashtra, India"], workplace: "REMOTE", description: "Hi" });
+    expect(parseWorkableJob({ ...job, locations: [{ city: "Delhi", region: "", country: "India" }] }).locations).toEqual(["Delhi, India"]);
+  });
+  it("maps Himalayas and keeps its apply link unchanged", () => {
+    expect(parseHimalayasJob(himalayas())).toMatchObject({
+      company: "Acme", url: "https://himalayas.app/companies/acme/jobs/data-intern?utm_source=api", locations: ["India"], workplace: "REMOTE", description: "Use Python",
+    });
+    expect(parseHimalayasJob(himalayas({ locationRestrictions: [] })).locations).toEqual([]);
+    expect(parseHimalayasJob(himalayas({ locationRestrictions: ["Brazil"] })).locations).toEqual(["Brazil"]);
+  });
+  it("reads Himalayas until an empty page and merges both searches", async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const query = new URL(String(url)).searchParams;
+      return Response.json({ jobs: query.get("page") === "3" ? [] : [{ guid: "same" }, { guid: `${query.get("q")}${query.get("page")}` }] });
+    });
+    expect(await fetchHimalayas("in", { logger: quiet, fetchImpl, sleep: async () => {} })).toHaveLength(5);
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
+  });
+  it("drops postings that have expired, name a past year or are not open to India", () => {
+    const now = new Date("2026-12-29T00:00:00Z");
+    const source = { provider: "HIMALAYAS", board: "in", company: "Himalayas" } as const;
+    const keep = (over: object) => transform(source, [himalayas(over)], quiet, now).postings.length;
+    expect(keep({})).toBe(1);
+    expect(keep({ title: "Summer 2026 / 2027 Intern" })).toBe(1);
+    expect(keep({ title: "Free Internship 2021" })).toBe(0);
+    expect(keep({ expiryDate: now.getTime() / 1000 - 1 })).toBe(0);
+    expect(keep({ locationRestrictions: ["United States"] })).toBe(0);
+  });
+  it("maps Adzuna, with its places from large to small", () => {
+    expect(parseAdzunaJob({
+      id: 7, title: "Data <strong>Intern</strong>", redirect_url: "https://www.adzuna.in/land/ad/7", created: "2026-12-20T00:00:00Z",
+      company: { display_name: "Acme" }, location: { area: ["India", "Karnataka", "Bangalore"] },
+    })).toMatchObject({ externalId: "7", title: "Data Intern", company: "Acme", locations: ["Bangalore, Karnataka, India"] });
+  });
+  it("never shows the Adzuna key in an error", async () => {
+    vi.stubEnv("ADZUNA_APP_ID", "my-id");
+    vi.stubEnv("ADZUNA_APP_KEY", "my-secret");
+    const fetchImpl = vi.fn(async () => new Response("", { status: 401 }));
+    const error = await fetchAdzuna("in", { logger: quiet, fetchImpl }).catch((e: unknown) => e);
+    vi.unstubAllEnvs();
+    expect(String((fetchImpl.mock.calls as unknown[][])[0]![0])).toContain("app_key=my-secret");
+    expect(`${String(error)} ${JSON.stringify(error)}`).not.toMatch(/my-(id|secret)/);
+  });
+});
+
 describe("dedupe", () => {
   const text = Array.from({ length: 80 }, (_, i) => `word${i}`).join(" ");
   const posting = (externalId: string, over: { title?: string; description?: string; city?: string; day?: number } = {}) =>
@@ -159,6 +228,11 @@ describe("dedupe", () => {
   it("keeps C, C++ and C# apart in the blocking key", () => {
     expect(new Set(["C Intern", "C++ Intern", "C# Intern"].map((title) => blockingKey({ company: "Acme", title }))).size).toBe(3);
   });
+  it("recognises a role that two sites write differently", () => {
+    const title = "Intern - Talent Acquisition - Remote (Malayalam/ Tamil/ Kannada/ Telugu - fluent)";
+    expect(roleKey({ company: "Peakflo Pvt. Ltd.", title })).toBe(roleKey({ company: "peakflo", title: title.slice(0, -1) }));
+    expect(roleKey({ company: "Peakflo", title: "HR Intern" })).not.toBe(roleKey({ company: "Peakflo", title: "Sales Intern" }));
+  });
   it("hashes visible content only", () => {
     expect(contentHash(posting("1"))).toBe(contentHash({ ...posting("1"), sourceUpdatedAt: new Date() }));
     expect(contentHash(posting("1"))).not.toBe(contentHash(posting("1", { title: "New" })));
@@ -188,6 +262,11 @@ describe("fetchJson", () => {
     await result;
     expect(waits).toEqual([3000]);
   });
+  it("starts no request after the deadline", async () => {
+    const fetchImpl = vi.fn(async () => Response.json([]));
+    await expect(fetchJson("https://x.test", { logger: quiet, fetchImpl, deadline: Date.now() - 1 })).rejects.toThrow("took too long");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it("does not retry a 404", async () => {
     const { result, fetchImpl } = run([status(404)]);
     await expect(result).rejects.toMatchObject({ status: 404 });
@@ -208,6 +287,15 @@ describe("sources", () => {
   const one = { provider: "lever", board: "acme", company: "Acme" };
   it("accepts valid sources and skips disabled ones", () => {
     expect(parseSources({ sources: [one, { ...one, board: "b", enabled: false }] })).toEqual([{ ...one, provider: "LEVER" }]);
+  });
+  it("uses Adzuna only when a key is set", () => {
+    const sources = [one, { provider: "adzuna", board: "in", company: "Adzuna" }];
+    vi.stubEnv("ADZUNA_APP_ID", "");
+    expect(parseSources({ sources })).toHaveLength(1);
+    vi.stubEnv("ADZUNA_APP_ID", "id");
+    vi.stubEnv("ADZUNA_APP_KEY", "key");
+    expect(parseSources({ sources })).toHaveLength(2);
+    vi.unstubAllEnvs();
   });
   it("rejects repeats, unknown providers and unsafe board names", () => {
     expect(() => parseSources({ sources: [one, one] })).toThrow("listed twice");

@@ -7,7 +7,7 @@ import "./globals.css";
 const display = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], variable: "--font-bricolage", display: "swap" });
 const sans = Public_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-public-sans", display: "swap" });
 
-const description = "Search open internships in India, collected straight from company job boards. Filter by location, remote, skills and date, then apply at the source.";
+const description = "Search open internships in India, collected from company job boards and Himalayas. Filter by location, remote, skills and date, then apply at the source.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="mt-20 border-t border-line">
           <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted sm:px-6">
             <p className="max-w-prose">
-              Postings come from public Greenhouse and Lever job boards and belong to the companies that wrote them.
+              Postings come from public job boards and Himalayas, and belong to the companies that wrote them.
               This is an independent student project, not affiliated with any of them.
             </p>
           </div>

@@ -9,8 +9,10 @@ import { expandShorthand } from "../text/tokenize";
 import { InvertedIndex, type Correction, type IndexOptions } from "./inverted-index";
 
 type SearchField = "title" | "company" | "skills" | "department" | "description";
+/** Himalayas and Adzuna let this site show their jobs, but not hand them on in a feed or an API. */
+const NOT_SHAREABLE = ["HIMALAYAS", "ADZUNA"];
 export type DocumentMeta = {
-  id: string; locationText: string; workplace: string; skills: ReadonlySet<string>; postedAt: number;
+  provider: string; id: string; locationText: string; workplace: string; skills: ReadonlySet<string>; postedAt: number;
 };
 
 /** Titles matter most, then company and skills. `npm run bench` compares these weights with equal ones. */
@@ -39,6 +41,7 @@ export type Snapshot = {
 export type JobSummary = {
   id: string; title: string; company: string; department: string | null; locations: string[]; workplace: string;
   skills: string[]; postedAt: string; isSample: boolean; isClosed: boolean; snippet: string;
+  provider: string;
 };
 export type SearchResult = {
   items: JobSummary[];
@@ -57,7 +60,7 @@ export type SearchResult = {
 };
 
 const indexColumns = {
-  id: true, title: true, company: true, skills: true, department: true, description: true,
+  provider: true, id: true, title: true, company: true, skills: true, department: true, description: true,
   locationText: true, locations: true, workplace: true, postedAt: true,
 } as const;
 
@@ -68,7 +71,7 @@ const countBy = (values: Iterable<string>): FacetCount[] => {
 };
 
 const summaryColumns = {
-  id: true, title: true, company: true, department: true, locations: true, workplace: true,
+  provider: true, id: true, title: true, company: true, department: true, locations: true, workplace: true,
   skills: true, postedAt: true, isSample: true, closedAt: true, description: true,
 } as const;
 
@@ -122,7 +125,7 @@ export class SearchService {
               department: job.department ?? "", description: job.description,
             },
             meta: {
-              id: job.id, locationText: job.locationText, workplace: job.workplace,
+              provider: job.provider, id: job.id, locationText: job.locationText, workplace: job.workplace,
               skills: new Set(job.skills), postedAt: job.postedAt.getTime(),
             },
           })),
@@ -254,12 +257,13 @@ export function metaFilter(filters: Filters): ((meta: DocumentMeta) => boolean) 
   const needle = filters.location ? locationNeedle(filters.location) : null;
   const workplaces = new Set(filters.workplace.map((w) => w.toUpperCase()));
   const since = postedSince(filters);
-  if (!needle && workplaces.size === 0 && filters.skills.length === 0 && since === null) return undefined;
+  if (!needle && workplaces.size === 0 && filters.skills.length === 0 && since === null && !filters.shareableOnly) return undefined;
   return (meta) =>
     (!needle || meta.locationText.includes(needle)) &&
     (workplaces.size === 0 || workplaces.has(meta.workplace)) &&
     (filters.skills.length === 0 || filters.skills.some((s) => meta.skills.has(s))) &&
-    (since === null || meta.postedAt >= since);
+    (since === null || meta.postedAt >= since) &&
+    (!filters.shareableOnly || !NOT_SHAREABLE.includes(meta.provider));
 }
 
 type SqlSearch = { query: string; mode: "all" | "any"; filters: Filters; isSample: boolean; limit?: number };
@@ -274,6 +278,8 @@ export function postgresSearchSql({ query, mode, filters, isSample, limit = PAGE
   if (filters.skills.length) where.push(Prisma.sql`"skills" && ${filters.skills}::text[]`);
   const since = postedSince(filters);
   if (since !== null) where.push(Prisma.sql`"postedAt" >= ${new Date(since)}`);
+
+  if (filters.shareableOnly) where.push(Prisma.sql`"provider"::text <> ALL(${NOT_SHAREABLE})`);
 
   // plainto_tsquery joins words with "&". For partial matches the same query is joined with "|".
   const tsquery = mode === "all"

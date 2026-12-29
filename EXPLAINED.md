@@ -8,7 +8,10 @@ This document explains the architecture, each algorithm, the trade-offs, and 20 
 flowchart LR
   GH[Greenhouse API] --> E
   LV[Lever API] --> E
-  subgraph ETL["ETL: scheduler container, npm run etl or cron endpoint"]
+  AS[Ashby API] --> E
+  HM[Himalayas API] --> E
+  AZ[Adzuna API, optional] -.-> E
+  subgraph ETL["ETL: GitHub Actions, scheduler container, npm run etl or cron endpoint"]
     E[Extract<br>timeouts, retries, paging] --> T[Transform<br>validate, classify, keep India, deduplicate]
     T --> L[Load<br>upsert changes, close missing]
   end
@@ -27,23 +30,24 @@ PostgreSQL is the only source of truth. The BM25 index is a copy that can be thr
 | Part | Where |
 | --- | --- |
 | Job board clients | [src/lib/etl/greenhouse.ts](src/lib/etl/greenhouse.ts), [src/lib/etl/lever.ts](src/lib/etl/lever.ts) |
-| Pipeline | [src/lib/etl/pipeline.ts:186](src/lib/etl/pipeline.ts#L186) |
-| Search service | [src/lib/search/service.ts:88](src/lib/search/service.ts#L88) |
+| Pipeline | [src/lib/etl/pipeline.ts:201](src/lib/etl/pipeline.ts#L201) |
+| Search service | [src/lib/search/service.ts:91](src/lib/search/service.ts#L91) |
 | Database schema | [prisma/schema.prisma](prisma/schema.prisma) |
 | Search page | [src/app/(search)/page.tsx](src/app/%28search%29/page.tsx) |
-| Scheduler | [scripts/scheduler.ts](scripts/scheduler.ts) and [src/app/api/cron/refresh/route.ts](src/app/api/cron/refresh/route.ts) |
+| Job sources | [src/lib/etl/providers.ts:22](src/lib/etl/providers.ts#L22) |
+| Scheduler | [.github/workflows/refresh.yml](.github/workflows/refresh.yml) when hosted, [scripts/scheduler.ts](scripts/scheduler.ts) in Docker, and [src/app/api/cron/refresh/route.ts](src/app/api/cron/refresh/route.ts) |
 
 ### What happens during a refresh
 
 1. A PostgreSQL advisory lock makes sure that only one refresh runs ([src/lib/etl/pipeline.ts:51](src/lib/etl/pipeline.ts#L51)).
-2. Four boards are processed at a time. Each one is fetched, transformed and loaded in its own transaction, so one broken board cannot affect another ([src/lib/etl/pipeline.ts:134](src/lib/etl/pipeline.ts#L134)).
+2. Four boards are processed at a time. Each one is fetched, transformed and loaded in its own transaction, so one broken board cannot affect another ([src/lib/etl/pipeline.ts:148](src/lib/etl/pipeline.ts#L148)).
 3. Every board leaves a row with its status, attempts, counts and error. The Sources page shows these rows.
 4. If anything changed, the search version goes up by one.
 
 ### What happens during a search
 
 1. The address bar is parsed and validated ([src/lib/filters.ts:25](src/lib/filters.ts#L25)).
-2. The service checks the search version at most every five seconds and rebuilds the index if it moved ([src/lib/search/service.ts:97](src/lib/search/service.ts#L97)).
+2. The service checks the search version at most every five seconds and rebuilds the index if it moved ([src/lib/search/service.ts:100](src/lib/search/service.ts#L100)).
 3. A cache answers repeated searches. Otherwise BM25 or PostgreSQL ranks the matches.
 4. Only the 20 rows on the page are loaded from PostgreSQL.
 
@@ -63,9 +67,15 @@ Each rule adds or subtracts points, and 5 points or more means internship.
 
 The rules were adjusted after reading the results for 13,792 live postings from many countries. For example, "20 years of experience" in a company introduction used to reject real internships, so a clear title now outranks it.
 
+### One role from several sites
+
+Code: [src/lib/etl/providers.ts:19](src/lib/etl/providers.ts#L19), [src/lib/etl/pipeline.ts:100](src/lib/etl/pipeline.ts#L100) and [src/lib/etl/dedupe.ts:29](src/lib/etl/dedupe.ts#L29).
+
+A job site such as Himalayas repeats roles that a company also has on its own board. Sources are therefore read in stages: first the companies' boards in parallel, then the job sites. A later stage leaves out every role whose company and title an earlier stage already has. The key ignores "Pvt Ltd" and compares only the first 60 characters of the title, because some sites cut titles off. The visitor sees the role once, with the link closest to the company. If the company's own posting closes while the site still lists it, the next refresh shows that one.
+
 ### Keeping only India
 
-Code: [src/lib/etl/locations.ts:77](src/lib/etl/locations.ts#L77) and [src/lib/etl/pipeline.ts:73](src/lib/etl/pipeline.ts#L73).
+Code: [src/lib/etl/locations.ts:77](src/lib/etl/locations.ts#L77) and [src/lib/etl/pipeline.ts:76](src/lib/etl/pipeline.ts#L76).
 
 Companies write places in many ways: "Bangalore, Karnataka", "IN-Hyderabad", "Bangalore - DD" or "Remote (India)". Each place is reduced to one form, such as "Bengaluru, India", and a posting is kept if at least one of its places is in India. Only those places are shown.
 
@@ -75,7 +85,7 @@ Companies write places in many ways: "Bangalore, Karnataka", "IN-Hyderabad", "Ba
 
 ### Deduplication
 
-Code: [src/lib/etl/dedupe.ts:35](src/lib/etl/dedupe.ts#L35).
+Code: [src/lib/etl/dedupe.ts:42](src/lib/etl/dedupe.ts#L42).
 
 Companies often post one role once per city. Comparing every pair would be O(n²), so:
 
@@ -87,7 +97,7 @@ The lowest id is always kept, so the result does not depend on the order of the 
 
 ### Retries
 
-Code: [src/lib/etl/http.ts:48](src/lib/etl/http.ts#L48).
+Code: [src/lib/etl/http.ts:52](src/lib/etl/http.ts#L52).
 
 Timeouts, dropped connections, 429 and 5xx answers are retried up to four attempts. The wait is random between 0 and `base × 2^(attempt − 1)`, which is called full jitter and stops many clients from retrying at the same moment. A `Retry-After` header is respected. A 404 is not retried, because waiting will not fix it.
 
@@ -112,7 +122,7 @@ score(q, d) = Σ over terms t:   idf(t) × tf × (k1 + 1) / (tf + k1)
 - **idf**: rare words count more than common ones.
 - **k1 = 1.2**: repeating a word helps less and less.
 - **b**: long texts are penalised, because they contain more words by chance.
-- **Field weights**: a match in the title counts five times as much as one in the description ([src/lib/search/service.ts:17](src/lib/search/service.ts#L17)).
+- **Field weights**: a match in the title counts five times as much as one in the description ([src/lib/search/service.ts:19](src/lib/search/service.ts#L19)).
 
 With a single field this is exactly BM25, and a test compares it with a hand-written calculation ([tests/unit/search.test.ts](tests/unit/search.test.ts)). Everything that does not depend on the query is computed when the index is built, into typed arrays. A search walks the lists from the rarest term to the most common one.
 
@@ -132,7 +142,7 @@ Only a word that is not in the index is corrected. The closest indexed term with
 
 ### PostgreSQL full-text search
 
-Code: [src/lib/search/service.ts:267](src/lib/search/service.ts#L267) and [prisma/migrations/20261229000000_init/migration.sql](prisma/migrations/20261229000000_init/migration.sql).
+Code: [src/lib/search/service.ts:271](src/lib/search/service.ts#L271) and [prisma/migrations/20261229000000_init/migration.sql](prisma/migrations/20261229000000_init/migration.sql).
 
 A generated `tsvector` column holds the stemmed words with weights A to D, and a GIN index makes it searchable. PostgreSQL keeps it up to date by itself. Ranking uses `ts_rank_cd`, which rewards words that are close together but has no idf.
 
@@ -191,12 +201,16 @@ For a few hundred postings both are fast enough. In most products I would start 
 | Plain text descriptions | No risk from foreign HTML | Loses some formatting |
 | Show an extract and link to the source | Respects the company's posting | One more click for the full text |
 | Do not close postings after an empty or unreadable answer | A provider's mistake cannot empty the site | A closed job may stay visible for up to 14 days |
-| Fetch whole boards | One request for most boards | About 7,500 postings are read to find 49 internships in India |
-| Two providers | Public, documented APIs that need no key | Misses the many Indian companies that use other systems |
+| Fetch whole boards | One request for most boards | Thousands of postings are read to find a few dozen internships in India |
+| Only documented APIs that permit this use | The site can be published | Misses LinkedIn, Internshala, Naukri and Workday |
+| Refresh in GitHub Actions instead of a web request | No time limit of the web host, free for a public repository | Needs the database address as a repository secret, and runs can start late |
 
 ## Known limits
 
-- The site is small: 49 open internships in India on 29 December 2026. More boards or another provider would help most.
+- The site covers a small part of the market: 210 open internships in India on 29 December 2026.
+- Most of them (156) come from Himalayas and are remote. On-site roles are few until an Adzuna key is added. The Adzuna reader is tested with made-up responses only, because it needs an account.
+- Some small employers post many internships at once: one company has 31 of the listings. The site does not judge whether an internship is paid or good.
+- Workable is supported but paused, because it refused the requests during testing.
 - One source, Weekday, is a recruiter that posts for other companies, so its rows name Weekday and not the employer.
 - Greenhouse has no workplace field, so most of its postings do not say remote, hybrid or on-site. The filter shows how many are unknown.
 - Some companies reuse one posting for years. The publish date is then old although the job is open, so the page says "Listed since".
@@ -207,19 +221,19 @@ For a few hundred postings both are fast enough. In most products I would start 
 ## 20 interview questions
 
 **1. Walk me through the architecture.**
-A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:186](src/lib/etl/pipeline.ts#L186) and [src/lib/search/service.ts:97](src/lib/search/service.ts#L97).
+A scheduled ETL reads public job boards, keeps internships in India and writes them to PostgreSQL. A Next.js app builds a BM25 index in memory from that table and serves pages and an API. A version number in the database tells the app when to rebuild. See [src/lib/etl/pipeline.ts:201](src/lib/etl/pipeline.ts#L201) and [src/lib/search/service.ts:100](src/lib/search/service.ts#L100).
 
 **2. How do you make the pipeline idempotent?**
-A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:90](tests/integration/pipeline.test.ts#L90).
+A unique key on provider, board and external id, plus a hash of the visible content. The same input a second time finds equal hashes and writes only `lastSeenAt`. A test runs the pipeline twice and expects no changes: [tests/integration/pipeline.test.ts:112](tests/integration/pipeline.test.ts#L112).
 
 **3. What if a job board is down?**
-Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:167](src/lib/etl/pipeline.ts#L167).
+Requests are retried with backoff. If that fails, the board is recorded as failed, its postings stay open and the other boards continue. Postings not seen for 14 days are closed: [src/lib/etl/pipeline.ts:182](src/lib/etl/pipeline.ts#L182).
 
 **4. What if a board suddenly returns an empty list?**
-Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:148](src/lib/etl/pipeline.ts#L148).
+Nothing is closed. Lever really does answer `[]` with status 200 for companies that have moved away. The run is marked as partial: [src/lib/etl/pipeline.ts:163](src/lib/etl/pipeline.ts#L163).
 
 **5. Why use jitter in the backoff?**
-Without it, all clients that failed together retry together and overload the server again. Random waits spread them out: [src/lib/etl/http.ts:40](src/lib/etl/http.ts#L40).
+Without it, all clients that failed together retry together and overload the server again. Random waits spread them out: [src/lib/etl/http.ts:44](src/lib/etl/http.ts#L44).
 
 **6. How do you stop two refreshes from running at once?**
 With `pg_try_advisory_lock` on a dedicated connection. If the process dies, the connection closes and PostgreSQL releases the lock. A status flag in a table could stay stuck after a crash: [src/lib/etl/pipeline.ts:51](src/lib/etl/pipeline.ts#L51).
@@ -243,7 +257,7 @@ Fields. Counts are weighted and normalised per field *before* saturation. Adding
 O(P + M log k). P is the total length of the posting lists for the query, M is the number of matches and k is offset plus page size. It does not depend on the length of the documents.
 
 **13. How do you keep the index and the database consistent?**
-The version is read before the rows. If a write happens in between, the index may already have the new rows under the old version, which only causes one extra rebuild. Reading it afterwards could hide a change. The app can be up to five seconds behind: [src/lib/search/service.ts:103](src/lib/search/service.ts#L103).
+The version is read before the rows. If a write happens in between, the index may already have the new rows under the old version, which only causes one extra rebuild. Reading it afterwards could hide a change. The app can be up to five seconds behind: [src/lib/search/service.ts:106](src/lib/search/service.ts#L106).
 
 **14. How would you scale to a million postings?**
 Move the index out of the web process, to OpenSearch or a similar engine, and update it incrementally. Page by cursor instead of offset, and partition the ETL by board through a queue. PostgreSQL would stay the source of truth.
@@ -264,4 +278,4 @@ It is, so an integration test runs 12 filter combinations through both engines a
 Lever's documentation says `on-site` but the API answers `onsite`. Greenhouse's HTML is encoded twice. Company boilerplate rejected real internships. In my benchmark I first timed only half of PostgreSQL's work for one query, which I noticed because the two PostgreSQL columns did not fit together.
 
 **20. What would you improve next?**
-More providers behind the same interface, because coverage of India is the weakest point. Then email alerts for saved searches, a larger independently labelled test set, rate limiting, and an estimate of the workplace type from the description.
+Adzuna with a real key, because on-site roles in India are the weakest point. Then email alerts for saved searches, a larger independently labelled test set, rate limiting, and an estimate of the workplace type from the description.

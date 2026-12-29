@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { ViewTransition } from "react";
-import { isNew, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
+import { CREDITS, isNew, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
 import type { JobSummary } from "@/lib/search/service";
 import { highlight } from "@/lib/text/highlight";
 import { AnimatedRows } from "./motion";
@@ -22,6 +22,17 @@ export function CompanyMark({ company, large = false }: { company: string; large
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-lg bg-sunken font-display font-bold text-primary ${large ? "size-16 text-2xl" : "size-11 text-base"}`}>
       {initials}
     </span>
+  );
+}
+
+/** A link to the job site that a posting was read from. Adzuna asks for at least 116 by 23 pixels. */
+export function Credit({ provider }: { provider: string }) {
+  const credit = CREDITS[provider];
+  if (!credit) return null;
+  return (
+    <a href={credit.href} target="_blank" rel="noopener noreferrer" className="relative z-10 inline-flex min-h-6 min-w-[7.25rem] items-center text-muted underline underline-offset-4 hover:text-ink">
+      {credit.label}<span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }
 
@@ -50,6 +61,7 @@ function JobRow({ job, terms = NO_TERMS, saved, refreshOnChange, level = 3 }: Ro
           <span className="flex min-w-0 items-center gap-1.5"><MapPin aria-hidden className="size-4 shrink-0 text-muted" />{placesLabel(job.locations)}</span>
           {WORKPLACE_LABELS[job.workplace] && <span>{WORKPLACE_LABELS[job.workplace]}</span>}
           <span className="text-muted">{postedVerb(job.postedAt)} <time dateTime={job.postedAt}>{postedLabel(job.postedAt)}</time></span>
+          <Credit provider={job.provider} />
         </p>
         {job.snippet && <p className="mt-2.5 line-clamp-2 max-w-prose text-[0.9375rem] text-muted"><Highlighted text={job.snippet} terms={terms} /></p>}
         {job.skills.length > 0 && (

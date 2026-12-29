@@ -12,7 +12,7 @@ export function GET(request: NextRequest) {
       const details = filters.error.issues.map((i) => ({ field: String(i.path[0] ?? ""), message: i.message }));
       return apiError(400, "Some search options are not valid.", details);
     }
-    const result = await searchService().search(filters.data);
+    const result = await searchService().search({ ...filters.data, shareableOnly: true });
     // The same for every visitor, so a CDN may keep it for a minute and refresh it in the background.
     return NextResponse.json(result, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   });

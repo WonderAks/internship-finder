@@ -1,11 +1,13 @@
-export type ProviderName = "GREENHOUSE" | "LEVER";
+export type ProviderName = "GREENHOUSE" | "LEVER" | "ASHBY" | "WORKABLE" | "HIMALAYAS" | "ADZUNA";
 export type WorkplaceName = "REMOTE" | "HYBRID" | "ONSITE" | "UNKNOWN";
 
 export type Source = { provider: ProviderName; board: string; company: string };
 
-/** What both APIs are mapped to before any cleaning. Descriptions are already plain text. */
+/** What every API is mapped to before any cleaning. Descriptions are already plain text. */
 export type RawPosting = {
   externalId: string;
+  /** Only set by sites that list many companies. Otherwise the company comes from the source list. */
+  company?: string;
   title: string;
   description: string;
   department: string | null;
@@ -18,6 +20,7 @@ export type RawPosting = {
   url: string;
   postedAt: Date;
   updatedAt: Date | null;
+  expiresAt?: Date | null;
 };
 
 export type Alternate = { location: string; url: string };

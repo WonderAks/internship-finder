@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Internship search for students in India, built on public Greenhouse and Lever job boards with a custom BM25 index.",
+  "description": "Internship search for students in India, built on public job boards with a custom BM25 index.",
   "engines": {
     "node": ">=22"
   },

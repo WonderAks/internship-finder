@@ -55,6 +55,26 @@
     { "provider": "lever", "board": "paytmpayments", "company": "Paytm Payments Services" },
     { "provider": "lever", "board": "Sprinto", "company": "Sprinto" },
     { "provider": "lever", "board": "weekdayworks", "company": "Weekday" },
-    { "provider": "lever", "board": "zeta", "company": "Zeta" }
+    { "provider": "lever", "board": "zeta", "company": "Zeta" },
+    { "provider": "ashby", "board": "collinear-ai", "company": "Collinear AI" },
+    { "provider": "ashby", "board": "cynlr", "company": "CynLr" },
+    { "provider": "ashby", "board": "interview-kickstart", "company": "Interview Kickstart" },
+    { "provider": "ashby", "board": "sarvam", "company": "Sarvam" },
+    { "provider": "ashby", "board": "span", "company": "SPAN" },
+    { "provider": "ashby", "board": "atlan", "company": "Atlan" },
+    { "provider": "ashby", "board": "lyzr", "company": "Lyzr" },
+    { "provider": "ashby", "board": "signoz", "company": "SigNoz" },
+    { "provider": "ashby", "board": "bolna", "company": "Bolna" },
+    { "provider": "ashby", "board": "bureau", "company": "Bureau" },
+    { "provider": "ashby", "board": "Certa", "company": "Certa" },
+    { "provider": "ashby", "board": "Kognitos", "company": "Kognitos" },
+    { "provider": "ashby", "board": "Maxima", "company": "Maxima" },
+    { "provider": "workable", "board": "lakshyadigitalglobal", "company": "Lakshya Digital", "enabled": false },
+    { "provider": "workable", "board": "lokal-app", "company": "Lokal", "enabled": false },
+    { "provider": "workable", "board": "richpanel-1", "company": "Richpanel", "enabled": false },
+    { "provider": "workable", "board": "seekho", "company": "Seekho", "enabled": false },
+    { "provider": "workable", "board": "weekday-1", "company": "Weekday", "enabled": false },
+    { "provider": "himalayas", "board": "in", "company": "Himalayas" },
+    { "provider": "adzuna", "board": "in", "company": "Adzuna" }
   ]
 }

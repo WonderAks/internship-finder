@@ -4,11 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BackLink } from "@/components/back-link";
-import { CompanyMark, JobList, Shared } from "@/components/job-row";
+import { CompanyMark, Credit, JobList, Shared } from "@/components/job-row";
 import { primaryButton } from "@/components/message";
 import { SaveButton } from "@/components/save-button";
 import { toQueryString } from "@/lib/filters";
-import { excerpt, placesLabel, postedLabel, postedVerb, WORKPLACE_LABELS } from "@/lib/format";
+import { CREDITS, excerpt, placesLabel, postedLabel, postedVerb, PROVIDER_LABELS, WORKPLACE_LABELS } from "@/lib/format";
 import { getJob, getSavedIds } from "@/lib/jobs";
 import { searchService } from "@/lib/search/service";
 import { currentVisitor } from "@/lib/visitor";
@@ -29,7 +29,9 @@ export default async function JobPage({ params }: Props) {
   const [savedIds, similar] = await Promise.all([currentVisitor().then(getSavedIds), searchService().similar(job)]);
   const saved = new Set(savedIds);
   const body = excerpt(job.description);
-  const provider = job.provider === "LEVER" ? "Lever" : "Greenhouse";
+  const provider = PROVIDER_LABELS[job.provider];
+  // Himalayas and Adzuna links open their own page first, not the company's.
+  const listedElsewhere = job.provider in CREDITS;
   const facts: [string, string | undefined | null][] = [
     ["Workplace", WORKPLACE_LABELS[job.workplace]], ["Team", job.department], [postedVerb(job.postedAt), postedLabel(job.postedAt)],
   ];
@@ -55,10 +57,11 @@ export default async function JobPage({ params }: Props) {
               <p className="mb-3 rounded-md bg-sunken px-3 py-2 text-sm"><strong>No longer listed.</strong> The company removed this posting {postedLabel(job.closedAt)}.</p>
             ) : (
               <a href={job.url} target="_blank" rel="noopener noreferrer" className={`${primaryButton} mb-3 w-full text-center`}>
-                View and apply at {job.company}<ArrowUpRight aria-hidden className="size-4 shrink-0" /><span className="sr-only">(opens in a new tab)</span>
+                View and apply {listedElsewhere ? `on ${provider}` : `at ${job.company}`}<ArrowUpRight aria-hidden className="size-4 shrink-0" /><span className="sr-only">(opens in a new tab)</span>
               </a>
             )}
             <SaveButton jobId={job.id} title={job.title} initiallySaved={saved.has(job.id)} withLabel />
+            {listedElsewhere && <p className="mt-4 text-[0.9375rem]"><Credit provider={job.provider} /></p>}
             <dl className="mt-5 space-y-2.5 text-[0.9375rem]">
               {facts.filter(([, value]) => value).map(([name, value]) => (
                 <div key={name} className="flex justify-between gap-4"><dt className="text-muted">{name}</dt><dd className="text-right font-medium">{value}</dd></div>

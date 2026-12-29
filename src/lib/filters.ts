@@ -33,11 +33,14 @@ export const filterSchema = z.object({
   page: z.coerce.number("Page must be a number").int("Page must be a whole number").min(1, "Page starts at 1").max(1000, "Page is too high").default(1),
 });
 
-export type Filters = z.output<typeof filterSchema>;
+export type Filters = z.output<typeof filterSchema> & {
+  /** Set by the JSON API only: some sites do not allow their jobs to be passed on to other programs. */
+  shareableOnly?: boolean;
+};
 export const DEFAULT_FILTERS: Filters = filterSchema.parse({});
 
 type RawParams = Record<string, string | string[] | undefined>;
-const FIELDS = Object.keys(filterSchema.shape) as (keyof Filters)[];
+const FIELDS = Object.keys(filterSchema.shape) as (keyof typeof filterSchema.shape)[];
 
 const firstValues = (params: RawParams): Record<string, string> =>
   Object.fromEntries(FIELDS.flatMap((key) => {

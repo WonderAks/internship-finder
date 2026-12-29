@@ -19,7 +19,7 @@ export async function getSavedJobs(visitorHash: string | null): Promise<JobSumma
     where: { visitorHash }, orderBy: { createdAt: "desc" }, take: MAX_SAVED, include: { job: true },
   });
   return saved.map(({ job }) => toSummary({
-    id: job.id, title: job.title, company: job.company, department: job.department, locations: job.locations, workplace: job.workplace,
+    provider: job.provider, id: job.id, title: job.title, company: job.company, department: job.department, locations: job.locations, workplace: job.workplace,
     skills: job.skills, isSample: job.isSample, postedAt: job.postedAt, closedAt: job.closedAt, description: job.description,
   }));
 }

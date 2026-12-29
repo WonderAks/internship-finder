@@ -3,17 +3,17 @@ import { z } from "zod";
 import type { PrismaClient, RunStatus } from "@/generated/prisma/client";
 import { logger as rootLogger, type Logger } from "../logger";
 import { classify } from "./classifier";
-import { contentHash, dedupe } from "./dedupe";
-import { fetchGreenhouse, parseGreenhouseJob } from "./greenhouse";
+import { contentHash, dedupe, roleKey } from "./dedupe";
 import type { FetchOptions } from "./http";
-import { fetchLever, parseLeverJob } from "./lever";
 import { locationText } from "./locations";
 import { normalise } from "./normalise";
-import type { NormalisedPosting, Source } from "./types";
+import { PROVIDERS, providersBefore } from "./providers";
+import type { NormalisedPosting, ProviderName, Source } from "./types";
 
 /** Any constant works, as long as every process that refreshes uses the same one. */
 const LOCK_KEY = 7_203_114;
 const STALE_AFTER_DAYS = 14;
+const MAX_BOARD_MS = 90_000;
 
 export type RunOptions = {
   db: PrismaClient;
@@ -26,7 +26,7 @@ export type RunOptions = {
   logger?: Logger;
   /** How many boards are processed at the same time. */
   concurrency?: number;
-  http?: Partial<FetchOptions> & { greenhouseUrl?: string; leverUrl?: string; crawlDelayMs?: number };
+  http?: Partial<FetchOptions> & { baseUrls?: Partial<Record<ProviderName, string>>; crawlDelayMs?: number };
 };
 
 type Counts = {
@@ -63,23 +63,26 @@ async function withLock<T>(databaseUrl: string, work: () => Promise<T>): Promise
 
 /** Extract: one board, all postings, still in the provider's own format. */
 function extract(source: Source, logger: Logger, http: RunOptions["http"], onAttempt: () => void): Promise<unknown[]> {
-  const options = { ...http, logger, onAttempt };
-  return source.provider === "LEVER"
-    ? fetchLever(source.board, { ...options, baseUrl: http?.leverUrl })
-    : fetchGreenhouse(source.board, { ...options, baseUrl: http?.greenhouseUrl });
+  return PROVIDERS[source.provider].fetch(source.board, { deadline: Date.now() + MAX_BOARD_MS, ...http, logger, onAttempt, baseUrl: http?.baseUrls?.[source.provider] });
 }
 
+/** "Summer Internship 2021" is still online in some places, but nobody can start it any more. */
+const isOutdated = (title: string, now: Date) => {
+  const years = (title.match(/\b20\d\d\b/g) ?? []).map(Number);
+  return years.length > 0 && Math.max(...years) < now.getUTCFullYear();
+};
+
 /** Transform: validate, keep internships in India only, clean up and merge duplicates. Does no I/O. */
-export function transform(source: Source, items: unknown[], logger: Logger) {
-  const parse = source.provider === "LEVER" ? parseLeverJob : parseGreenhouseJob;
+export function transform(source: Source, items: unknown[], logger: Logger, now = new Date()) {
+  const { parse } = PROVIDERS[source.provider];
   const kept: NormalisedPosting[] = [];
   let invalid = 0;
   for (const item of items) {
     try {
       const raw = parse(item);
       const verdict = classify(raw);
-      if (!verdict.isInternship) continue;
-      const posting = normalise(raw, source.company, verdict);
+      if (!verdict.isInternship || isOutdated(raw.title, now) || (raw.expiresAt && raw.expiresAt <= now)) continue;
+      const posting = normalise(raw, raw.company ?? source.company, verdict);
       if (posting.locations.length > 0) kept.push(posting);
     } catch (error) {
       // One malformed posting must not lose the rest of the board.
@@ -91,6 +94,17 @@ export function transform(source: Source, items: unknown[], logger: Logger) {
   }
   const { unique, duplicates } = dedupe(kept, locationText);
   return { postings: unique, invalid, kept: kept.length, duplicates };
+}
+
+/** Leaves out roles that a source closer to the company already shows. */
+async function dropKnownRoles(db: PrismaClient, source: Source, postings: NormalisedPosting[]) {
+  const earlier = providersBefore(PROVIDERS[source.provider].stage);
+  if (earlier.length === 0 || postings.length === 0) return postings;
+  const open = await db.job.findMany({
+    where: { provider: { in: earlier }, closedAt: null, isSample: false }, select: { company: true, title: true },
+  });
+  const known = new Set(open.map(roleKey));
+  return postings.filter((posting) => !known.has(roleKey(posting)));
 }
 
 /** Load: write only what changed, and close postings that have disappeared. One transaction per board. */
@@ -141,8 +155,9 @@ async function processSource(source: Source, runId: string, options: RunOptions,
   let error: string | null = null;
   try {
     const items = await extract(source, logger, http, () => attempts++);
-    const { postings, ...transformed } = transform(source, items, logger);
-    Object.assign(counts, transformed, { fetched: items.length });
+    const { postings: found, ...transformed } = transform(source, items, logger);
+    const postings = await dropKnownRoles(db, source, found);
+    Object.assign(counts, transformed, { fetched: items.length, duplicates: transformed.duplicates + found.length - postings.length });
     // Lever answers "[]" for a board that has moved away, and an unreadable posting may be one we already show.
     // In both cases nothing is closed: showing a job slightly too long beats wiping a company by mistake.
     const canClose = items.length > 0 && counts.invalid === 0;
@@ -201,8 +216,7 @@ export async function runEtl(options: RunOptions): Promise<RunSummary> {
     const failedSources: string[] = [];
     let status: RunStatus = "FAILED";
     try {
-      const queue = [...sources];
-      const worker = async () => {
+      const worker = async (queue: Source[]) => {
         for (let source = queue.shift(); source; source = queue.shift()) {
           const result = await processSource(source, run.id, options, logger);
           statuses.push(result.status);
@@ -210,7 +224,11 @@ export async function runEtl(options: RunOptions): Promise<RunSummary> {
           for (const key of Object.keys(totals) as (keyof Counts)[]) totals[key] += result.counts[key];
         }
       };
-      await Promise.all(Array.from({ length: Math.min(concurrency, sources.length) }, worker));
+      const stageOf = (source: Source) => PROVIDERS[source.provider].stage;
+      for (const stage of new Set(sources.map(stageOf).sort())) {
+        const queue = sources.filter((source) => stageOf(source) === stage);
+        await Promise.all(Array.from({ length: stage === 0 ? Math.min(concurrency, queue.length) : 1 }, () => worker(queue)));
+      }
       totals.closed += await closeOrphans(db, options.sources);
       status = statuses.every((s) => s === "SUCCESS") ? "SUCCESS" : statuses.every((s) => s === "FAILED") ? "FAILED" : "PARTIAL";
     } finally {

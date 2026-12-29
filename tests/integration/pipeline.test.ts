@@ -36,13 +36,17 @@ beforeAll(async () => {
   server = createServer((request, response) => {
     const url = new URL(request.url!, "http://x");
     requests.push(request.url!);
-    const board = url.pathname.startsWith("/v1/") ? url.pathname.split("/")[3]! : url.pathname.split("/")[3]!;
+    const board = url.pathname === "/jobs/api/search" ? "himalayas" : url.pathname.split("/")[3]!;
     if ((failures[board] ?? 0) > 0) {
       failures[board]!--;
       return response.writeHead(503).end();
     }
     const jobs = boards[board];
     if (!jobs) return response.writeHead(404).end();
+    if (board === "himalayas") {
+      const found = url.searchParams.get("page") === "1" ? jobs : [];
+      return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jobs: found }));
+    }
     const skip = Number(url.searchParams.get("skip") ?? 0);
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify(url.pathname.startsWith("/v1/") ? { jobs } : jobs.slice(skip, skip + 100)));
@@ -65,9 +69,27 @@ beforeEach(async () => {
 });
 
 const run = (sources = [GREENHOUSE, LEVER], extra: Partial<Parameters<typeof runEtl>[0]> = {}) =>
-  runEtl({ db, sources, trigger: "test", logger: quiet, http: { greenhouseUrl: base, leverUrl: base, crawlDelayMs: 0, baseDelayMs: 1 }, ...extra });
+  runEtl({ db, sources, trigger: "test", logger: quiet, http: { baseUrls: { GREENHOUSE: base, LEVER: base, HIMALAYAS: base }, crawlDelayMs: 0, baseDelayMs: 1 }, ...extra });
 
 describe("runEtl", () => {
+  it("shows a role once when a job site repeats it, and keeps that site out of the shareable results", async () => {
+    const listed = (company: string, title: string) => ({
+      guid: `${company}/${title}`, title, companyName: company, applicationLink: "https://himalayas.app/x", pubDate: Date.UTC(2026, 11, 4) / 1000,
+      employmentType: "Intern", locationRestrictions: ["India"], description: "Python",
+    });
+    boards.himalayas = [listed("Globex Pvt Ltd", "Product Design Intern"), listed("Initech", "Growth Intern")];
+    const HIMALAYAS: Source = { provider: "HIMALAYAS", board: "in", company: "Himalayas" };
+    // Listed first on purpose: the companies' own boards are still read before it.
+    expect(await run([HIMALAYAS, GREENHOUSE, LEVER])).toMatchObject({ status: "SUCCESS", duplicates: 2 });
+    const service = new SearchService(db);
+    for (const engine of ["bm25", "postgres"] as const) {
+      const all = await service.search({ ...DEFAULT_FILTERS, q: "intern", engine });
+      expect(all.items.map((i) => i.company).sort()).toEqual(["Acme", "Acme", "Globex", "Initech"]);
+      const shareable = await service.search({ ...DEFAULT_FILTERS, q: "intern", engine, shareableOnly: true });
+      expect(shareable.items.map((i) => i.company)).not.toContain("Initech");
+      expect(shareable.total).toBe(all.total - 1);
+    }
+  });
   it("keeps internships, merges duplicates and records the run", async () => {
     const summary = await run();
     expect(summary).toMatchObject({ status: "SUCCESS", fetched: 5, kept: 4, duplicates: 1, created: 3, updated: 0, closed: 0 });

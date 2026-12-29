@@ -25,6 +25,13 @@ export function blockingKey(posting: Pick<NormalisedPosting, "company" | "title"
   return `${posting.company} ${posting.title}`.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, " ").trim();
 }
 
+/** Recognises one role on two sites, where "Peakflo Pvt. Ltd." may be "Peakflo" and long titles are cut off. */
+export function roleKey({ company, title }: Pick<NormalisedPosting, "company" | "title">): string {
+  const name = company.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\b(?:private|pvt|limited|ltd|llp|llc|inc)\b/g, " ");
+  const role = blockingKey({ company: "", title }).slice(0, 60);
+  return `${name.replace(/\s+/g, " ").trim()} | ${role.trim()}`;
+}
+
 const byStableId = (a: NormalisedPosting, b: NormalisedPosting) =>
   a.externalId.length - b.externalId.length || (a.externalId < b.externalId ? -1 : 1);
 

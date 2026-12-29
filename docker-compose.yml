@@ -5,6 +5,8 @@ x-app-env: &app-env
   DATABASE_URL: postgresql://internships:internships@db:5432/internships?schema=public
   LOG_LEVEL: ${LOG_LEVEL:-info}
   CRON_SECRET: ${CRON_SECRET:-}
+  ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+  ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
   REFRESH_INTERVAL_MINUTES: ${REFRESH_INTERVAL_MINUTES:-360}
 
 services:

@@ -28,6 +28,15 @@ export function agoLabel(date: Date, now = Date.now()): string {
   return relative.format(-Math.round(minutes / 1440), "day");
 }
 
+export const PROVIDER_LABELS: Record<string, string> = {
+  GREENHOUSE: "Greenhouse", LEVER: "Lever", ASHBY: "Ashby", WORKABLE: "Workable", HIMALAYAS: "Himalayas", ADZUNA: "Adzuna",
+};
+/** Sites that list many companies and ask for a visible link wherever their jobs are shown. */
+export const CREDITS: Record<string, { label: string; href: string }> = {
+  HIMALAYAS: { label: "Source: Himalayas", href: "https://himalayas.app" },
+  ADZUNA: { label: "Jobs by Adzuna", href: "https://www.adzuna.in" },
+};
+
 export const WORKPLACE_LABELS: Record<string, string> = { REMOTE: "Remote", HYBRID: "Hybrid", ONSITE: "On-site" };
 
 /** "Bengaluru · Pune · 3 more" */
