@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+# build output
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+# generated Prisma client (recreated by `prisma generate`)
+src/generated/
+# secrets: only the example file is ever committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+# logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+.vercel/
