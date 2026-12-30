@@ -4,7 +4,7 @@ Search open internships in India, collected from company job boards and Himalaya
 
 ![Home page with the search bar and the newest internships](docs/screenshots/home.png)
 
-**Live site:** not deployed yet. See [Deployment](#deployment).
+**Live site:** https://internship-finder-mu.vercel.app
 
 ## Features
 
@@ -92,7 +92,7 @@ All parameters are optional. Postings from Himalayas and Adzuna are not included
 
 ## Deployment
 
-These steps need your own accounts and have not been tried for this repository yet.
+The live site was set up with these steps, using Vercel and Neon. To run your own copy you need your own accounts.
 
 Docker Compose is for local development. For a public site the app runs on Vercel, the database on Neon or Supabase, and GitHub Actions refreshes the data.
 
